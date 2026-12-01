@@ -22,6 +22,16 @@ Open the Vite URL shown in the terminal, then:
 
 The default comparison is `Δ = crystalline − amorphous`.
 
+## Sharing a comparison
+
+Use the **Share** button in the **Phase response · Optical properties** header to open a dialog with a link to the current comparison. The selected samples are encoded in the query string as `s01`, `s02`, … in display order:
+
+```text
+https://matlodge.github.io/?s01=Sb2S3_2&s02=Ge2Sb2Te5_1
+```
+
+Opening the link restores that selection. Sample ids that are no longer present in the database are skipped and listed in a notice. The browser URL is also kept in sync with the current selection through `history.replaceState`, so reloading or bookmarking the page preserves it without adding history entries.
+
 ## Production build
 
 ```bash
@@ -86,6 +96,7 @@ public/                   static assets copied into the build
 src/                      React application
   lib/sqlite.ts           SQLite-WASM initialization and queries
   lib/delta.ts            Δn / Δk interpolation
-  components/             selector, plot grid and details
+  lib/share.ts            share-link parsing and URL building
+  components/             selector, share dialog, plot grid and details
 doc/domain.puml            domain model
 ```

@@ -3,16 +3,57 @@ import { OpticalPlotGrid } from "./components/OpticalPlotGrid";
 import { SampleDetails } from "./components/SampleDetails";
 import { SampleSelector } from "./components/SampleSelector";
 import { SelectedSamples } from "./components/SelectedSamples";
-import { fetchMaterials, fetchSampleBundle, fetchSampleCount, fetchSamples } from "./lib/sqlite";
+import { ShareDialog } from "./components/ShareDialog";
+import {
+  fetchMaterials,
+  fetchSampleBundle,
+  fetchSampleCount,
+  fetchSamples,
+  fetchSampleSummaries,
+} from "./lib/sqlite";
 import { withPalette } from "./lib/colors";
 import { formatFormula } from "./lib/formula";
+import { buildShareUrl, parseSharedSampleIds } from "./lib/share";
 import { type XUnit } from "./lib/units";
-import type { MaterialSummary, SampleSummary, SelectedSample } from "./types";
+import type {
+  MaterialSummary,
+  SampleBundle,
+  SampleSummary,
+  SelectedSample,
+} from "./types";
 
 const MAX_SAMPLES = 8;
 const LOGO_URL = `${import.meta.env.BASE_URL}favicon.svg`;
 
 type AppStatus = "loading" | "ready" | "error";
+
+async function loadSharedSelection(ids: string[]): Promise<{
+  samples: SelectedSample[];
+  missingIds: string[];
+}> {
+  if (ids.length === 0) return { samples: [], missingIds: [] };
+
+  const summaries = await fetchSampleSummaries(ids);
+  const loaded = await Promise.all(
+    summaries.map(async (summary) => {
+      try {
+        const bundle = await fetchSampleBundle(summary.id);
+        return { summary, bundle };
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const items = loaded.filter(
+    (item): item is { summary: SampleSummary; bundle: SampleBundle } =>
+      item !== null,
+  );
+  const loadedIds = new Set(items.map((item) => item.summary.id));
+  return {
+    samples: withPalette(items),
+    missingIds: ids.filter((id) => !loadedIds.has(id)),
+  };
+}
 
 export default function App() {
   const [status, setStatus] = useState<AppStatus>("loading");
@@ -30,6 +71,7 @@ export default function App() {
   const [adding, setAdding] = useState(false);
   const [logX, setLogX] = useState(false);
   const [xUnit, setXUnit] = useState<XUnit>("nm");
+  const [shareOpen, setShareOpen] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -40,9 +82,31 @@ export default function App() {
           fetchSampleCount(),
         ]);
         if (cancelled) return;
+
+        const sharedIds = parseSharedSampleIds(
+          window.location.search,
+          MAX_SAMPLES,
+        );
+        const shared = await loadSharedSelection(sharedIds);
+        if (cancelled) return;
+
         setMaterials(materialList);
         setTotalSamples(sampleCount);
-        setMaterialId((current) => current ?? materialList[0]?.id ?? null);
+        setSelected(shared.samples);
+        setMaterialId(
+          (current) =>
+            current ??
+            shared.samples[0]?.summary.materialId ??
+            materialList[0]?.id ??
+            null,
+        );
+        if (shared.missingIds.length > 0) {
+          const label =
+            shared.missingIds.length === 1 ? "sample" : "samples";
+          setNotice(
+            `Could not load shared ${label}: ${shared.missingIds.join(", ")}.`,
+          );
+        }
         setStatus("ready");
       } catch (error) {
         if (cancelled) return;
@@ -120,6 +184,26 @@ export default function App() {
       withPalette(current.filter((sample) => sample.summary.id !== id)),
     );
   }, []);
+
+  const selectedSampleIds = useMemo(
+    () => selected.map((sample) => sample.summary.id),
+    [selected],
+  );
+
+  const shareUrl = useMemo(
+    () => buildShareUrl(window.location.href, selectedSampleIds),
+    [selectedSampleIds],
+  );
+
+  useEffect(() => {
+    if (status !== "ready") return;
+    const nextUrl = buildShareUrl(window.location.href, selectedSampleIds);
+    if (nextUrl !== window.location.href) {
+      window.history.replaceState(null, "", nextUrl);
+    }
+  }, [status, selectedSampleIds]);
+
+  const closeShare = useCallback(() => setShareOpen(false), []);
 
   if (status === "loading") {
     return (
@@ -257,6 +341,29 @@ export default function App() {
                 <span className="toggle-track" aria-hidden="true" />
                 Log {xUnit === "nm" ? "λ" : "E"} axis
               </label>
+              <button
+                type="button"
+                className="share-button"
+                onClick={() => setShareOpen(true)}
+                aria-haspopup="dialog"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  width="14"
+                  height="14"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7" />
+                  <polyline points="16 6 12 2 8 6" />
+                  <line x1="12" y1="2" x2="12" y2="15" />
+                </svg>
+                Share
+              </button>
             </div>
           </div>
 
@@ -300,6 +407,14 @@ export default function App() {
           height={294}
         />
       </footer>
+
+      {shareOpen && (
+        <ShareDialog
+          url={shareUrl}
+          sampleCount={selected.length}
+          onClose={closeShare}
+        />
+      )}
     </div>
   );
 }

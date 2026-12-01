@@ -16,9 +16,9 @@ The important React concepts in this app are:
 
 - **Components** are reusable functions that return UI. Examples are [SampleSelector](../src/components/SampleSelector.tsx), [SelectedSamples](../src/components/SelectedSamples.tsx) and [SampleDetails](../src/components/SampleDetails.tsx).
 - **Props** are component inputs. For example, [OpticalPlotGrid](../src/components/OpticalPlotGrid.tsx) receives the selected samples and the log-axis flag as props from [App](../src/App.tsx).
-- **State** is data React remembers between renders. Changing state causes React to re-run the affected component and update the page. The selected samples, material, sample, loading flags, error message and log-axis setting live in [App](../src/App.tsx).
-- **`useEffect`** runs side effects after rendering. [App](../src/App.tsx) uses it to load the database and to refresh the sample list when the material changes. [PlotPanel](../src/components/PlotPanel.tsx) uses it to initialize and update Plotly.
-- **`useMemo`** caches derived values. [OpticalPlotGrid](../src/components/OpticalPlotGrid.tsx) uses it to avoid rebuilding trace arrays on every render, and [PlotPanel](../src/components/PlotPanel.tsx) uses it to build the Plotly layout.
+- **State** is data React remembers between renders. Changing state causes React to re-run the affected component and update the page. The selected samples, material, sample, loading flags, error message, log-axis setting, x-axis unit and share-dialog visibility live in [App](../src/App.tsx).
+- **`useEffect`** runs side effects after rendering. [App](../src/App.tsx) uses it to load the database, restore a selection from a share link and refresh the sample list when the material changes. [PlotPanel](../src/components/PlotPanel.tsx) uses it to initialize and update Plotly.
+- **`useMemo`** caches derived values. [OpticalPlotGrid](../src/components/OpticalPlotGrid.tsx) uses it to avoid rebuilding trace arrays on every render, [App](../src/App.tsx) uses it to build the share URL, and [PlotPanel](../src/components/PlotPanel.tsx) uses it to build the Plotly layout.
 - **`useCallback`** keeps event-handler functions stable. [App](../src/App.tsx) uses it for adding and removing samples.
 - **Controlled forms** are forms whose values come from state. The dropdowns in [SampleSelector](../src/components/SampleSelector.tsx) receive their current value through props and report changes through callback props.
 - **`ref`** gives a component direct access to a DOM element. [PlotPanel](../src/components/PlotPanel.tsx) uses a ref because Plotly manages its own canvas/SVG DOM and is not a native React library.
@@ -41,6 +41,7 @@ App
 │   ├── PlotPanel  (Δn)
 │   └── PlotPanel  (Δk)
 ├── SampleDetails
+├── ShareDialog  (only while open)
 └── inline empty-state, notice and loading UI
 ```
 
@@ -54,13 +55,15 @@ App
 
 [src/main.tsx](../src/main.tsx) creates the React root with `createRoot`, imports the global stylesheet [src/styles.css](../src/styles.css), and renders `<App />` inside `<StrictMode>`.
 
-[src/App.tsx](../src/App.tsx) is the main container. It owns the database initialization status, materials list, total sample count, selected material, sample list, selected sample ID, selected-sample array, notice/error state, log-axis state and x-axis unit state. It also defines the add/remove/clear logic and composes the page sections.
+[src/App.tsx](../src/App.tsx) is the main container. It owns the database initialization status, materials list, total sample count, selected material, sample list, selected sample ID, selected-sample array, notice/error state, log-axis state, x-axis unit state and share-dialog state. At startup it also reads `s01`, `s02`, … query parameters and restores that selection. Whenever the selection changes it keeps the query string in sync with `history.replaceState`. It also defines the add/remove/clear logic, builds the share URL and composes the page sections.
 
 ### Components
 
 [src/components/SampleSelector.tsx](../src/components/SampleSelector.tsx) renders the material dropdown, the sample dropdown, the Add sample button and the currently selected source title. Each sample option is labelled with the id plus the amorphous/crystalline wavelength overlap from `SampleSummary`, so the extra text appears both in the list and in the closed control. It is a controlled component: values come from props, and changes call `onMaterialChange`, `onSampleChange` and `onAdd`.
 
 [src/components/SelectedSamples.tsx](../src/components/SelectedSamples.tsx) renders the selected-sample chips, colour dots, remove buttons and Clear all action. It is a display component that reports removals and clearing through callbacks.
+
+[src/components/ShareDialog.tsx](../src/components/ShareDialog.tsx) is the modal opened by the **Share** button in the plot header. It shows the current comparison URL in a read-only field, copies it to the clipboard with a success or failure message, and falls back to `document.execCommand("copy")` when the Clipboard API is unavailable.
 
 [src/components/OpticalPlotGrid.tsx](../src/components/OpticalPlotGrid.tsx) converts each selected sample into Plotly traces. It creates amorphous dashed traces and crystalline solid traces for n and k, and one Δn/Δk trace per sample. It maps the stored wavelength arrays onto the active x-axis unit (nm or eV), builds matching hover labels, and owns the shared x-axis range state so zooming one chart updates the other three. The range resets when the unit or log scale changes.
 
@@ -70,7 +73,9 @@ App
 
 ### Data access and derived calculations
 
-[src/lib/sqlite.ts](../src/lib/sqlite.ts) is the browser-side database layer. It initializes `sql.js` with the local WASM binary, fetches `data/matlodge.sqlite` with `fetch`, opens it read-only in memory, and exposes typed query functions: `fetchMaterials`, `fetchSampleCount`, `fetchSamples` and `fetchSampleBundle`. The database promise is cached so the file is downloaded only once per page session.
+[src/lib/sqlite.ts](../src/lib/sqlite.ts) is the browser-side database layer. It initializes `sql.js` with the local WASM binary, fetches `data/matlodge.sqlite` with `fetch`, opens it read-only in memory, and exposes typed query functions: `fetchMaterials`, `fetchSampleCount`, `fetchSamples`, `fetchSampleSummaries` and `fetchSampleBundle`. The database promise is cached so the file is downloaded only once per page session.
+
+[src/lib/share.ts](../src/lib/share.ts) builds and parses share links. `buildShareUrl` clears the existing query string and writes `s01`, `s02`, … in selection order; `parseSharedSampleIds` reads those parameters in numeric order, drops duplicates and caps the list at eight samples. [App](../src/App.tsx) uses the parsed ids to load the matching summaries and bundles before the first render of the ready screen, then calls `history.replaceState` with `buildShareUrl` whenever the selection changes.
 
 [src/lib/delta.ts](../src/lib/delta.ts) contains the pure delta calculation. Given an amorphous curve and a crystalline curve, it finds the overlapping wavelength range, chooses the denser measured grid, interpolates the other curve onto that grid, and calculates `Δn = n_crystalline − n_amorphous` and `Δk = k_crystalline − k_amorphous`. It does not extrapolate beyond measured ranges.
 
@@ -86,20 +91,23 @@ App
 
 ### Styling
 
-[src/styles.css](../src/styles.css) is the single global stylesheet. It defines CSS variables, the page background, the dark header, cards, selector controls, chips, plot layout, metadata cards, loading/error screens and responsive breakpoints. The 2 × 2 plot matrix is implemented with CSS Grid in the `.plot-grid` rule; the mobile breakpoint collapses it to one column.
+[src/styles.css](../src/styles.css) is the single global stylesheet. It defines CSS variables, the page background, the dark header, cards, selector controls, chips, plot layout, the share dialog, metadata cards, loading/error screens and responsive breakpoints. The 2 × 2 plot matrix is implemented with CSS Grid in the `.plot-grid` rule; the mobile breakpoint collapses it to one column.
 
 ## Runtime flow
 
 1. The browser loads [index.html](../index.html), then [src/main.tsx](../src/main.tsx).
 2. [App](../src/App.tsx) mounts and uses `useEffect` to call `fetchMaterials` and `fetchSampleCount` from [src/lib/sqlite.ts](../src/lib/sqlite.ts).
 3. `sql.js` loads the WASM binary and the browser downloads `public/data/matlodge.sqlite` through `fetch`. The database is generated by [scripts/build_database.py](../scripts/build_database.py) and is not committed to the repository.
-4. The material dropdown is populated from the database.
-5. When a material is selected, [App](../src/App.tsx) calls `fetchSamples` and fills the sample dropdown.
-6. Clicking Add calls `fetchSampleBundle`, which queries the sample metadata, its datasets, and the optical points for the canonical amorphous and crystalline datasets.
-7. `fetchSampleBundle` uses [src/lib/delta.ts](../src/lib/delta.ts) to compute the delta curves and returns a `SampleBundle`.
-8. [App](../src/App.tsx) appends the bundle to the selected array with a colour from [src/lib/colors.ts](../src/lib/colors.ts).
-9. React re-renders. [SelectedSamples](../src/components/SelectedSamples.tsx) renders the chips, [OpticalPlotGrid](../src/components/OpticalPlotGrid.tsx) rebuilds traces and [SampleDetails](../src/components/SampleDetails.tsx) renders the metadata cards.
-10. Each [PlotPanel](../src/components/PlotPanel.tsx) updates its Plotly chart.
+4. If the URL carries `s01`, `s02`, … parameters, [App](../src/App.tsx) parses them with [src/lib/share.ts](../src/lib/share.ts), looks the samples up with `fetchSampleSummaries`, loads their bundles and restores the selection.
+5. The material dropdown is populated from the database.
+6. When a material is selected, [App](../src/App.tsx) calls `fetchSamples` and fills the sample dropdown.
+7. Clicking Add calls `fetchSampleBundle`, which queries the sample metadata, its datasets, and the optical points for the canonical amorphous and crystalline datasets.
+8. `fetchSampleBundle` uses [src/lib/delta.ts](../src/lib/delta.ts) to compute the delta curves and returns a `SampleBundle`.
+9. [App](../src/App.tsx) appends the bundle to the selected array with a colour from [src/lib/colors.ts](../src/lib/colors.ts).
+10. React re-renders. [SelectedSamples](../src/components/SelectedSamples.tsx) renders the chips, [OpticalPlotGrid](../src/components/OpticalPlotGrid.tsx) rebuilds traces and [SampleDetails](../src/components/SampleDetails.tsx) renders the metadata cards.
+11. Each [PlotPanel](../src/components/PlotPanel.tsx) updates its Plotly chart.
+12. Whenever the selection changes, [App](../src/App.tsx) rebuilds the `s01`, `s02`, … query string and calls `history.replaceState`, so reloading or bookmarking keeps the current comparison without adding history entries.
+13. Clicking Share builds the current URL with [src/lib/share.ts](../src/lib/share.ts) and opens [ShareDialog](../src/components/ShareDialog.tsx), which copies the link to the clipboard.
 
 ## Database and data pipeline
 
@@ -126,6 +134,6 @@ For someone learning React and TypeScript in this project, read the files in thi
 3. [src/components/SampleSelector.tsx](../src/components/SampleSelector.tsx) and [src/components/SelectedSamples.tsx](../src/components/SelectedSamples.tsx) for basic props and events.
 4. [src/components/OpticalPlotGrid.tsx](../src/components/OpticalPlotGrid.tsx) and [src/components/PlotPanel.tsx](../src/components/PlotPanel.tsx) for derived data and third-party DOM integration.
 5. [src/components/SampleDetails.tsx](../src/components/SampleDetails.tsx) for presentational components.
-6. [src/lib/sqlite.ts](../src/lib/sqlite.ts) and [src/lib/delta.ts](../src/lib/delta.ts) for the non-React data layer.
+6. [src/lib/sqlite.ts](../src/lib/sqlite.ts), [src/lib/share.ts](../src/lib/share.ts) and [src/lib/delta.ts](../src/lib/delta.ts) for the non-React data layer.
 7. [scripts/build_database.py](../scripts/build_database.py) for how the data reaches the browser.
 8. [src/styles.css](../src/styles.css) for the visual layout.

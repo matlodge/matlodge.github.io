@@ -102,89 +102,86 @@ export async function fetchSampleCount(): Promise<number> {
   return rows.length > 0 ? asNumber(rows[0].count) : 0;
 }
 
-export async function fetchSamples(materialId: number): Promise<SampleSummary[]> {
-  const database = await getDatabase();
-  return queryRows<{
-    id: string;
-    material_id: number;
-    formulation: string;
-    number: number;
-    source_doi: string;
-    source_title: string;
-    first_author: string | null;
-    publication_year: number | null;
-    has_amorphous: number;
-    has_crystalline: number;
-    dataset_count: number;
-    amor_min: number | null;
-    amor_max: number | null;
-    cryst_min: number | null;
-    cryst_max: number | null;
-  }>(
-    database,
-    `
-      SELECT
-        s.id,
-        s.material_id,
-        m.formulation,
-        s.number,
-        s.source_doi,
-        src.title AS source_title,
-        src.first_author,
-        src.publication_year,
-        EXISTS(
-          SELECT 1
-          FROM refractive_index_datasets d
-          JOIN phases p ON p.id = d.phase_id
-          WHERE d.sample_id = s.id AND p.code = 'AMORPHOUS'
-        ) AS has_amorphous,
-        EXISTS(
-          SELECT 1
-          FROM refractive_index_datasets d
-          JOIN phases p ON p.id = d.phase_id
-          WHERE d.sample_id = s.id AND p.code = 'CRYSTALLINE'
-        ) AS has_crystalline,
-        (
-          SELECT COUNT(*)
-          FROM refractive_index_datasets d
-          WHERE d.sample_id = s.id
-        ) AS dataset_count,
-        (
-          SELECT MIN(o.lambda_nm)
-          FROM optical_data_points o
-          JOIN refractive_index_datasets d ON d.id = o.dataset_id
-          JOIN phases p ON p.id = d.phase_id
-          WHERE d.sample_id = s.id AND p.code = 'AMORPHOUS'
-        ) AS amor_min,
-        (
-          SELECT MAX(o.lambda_nm)
-          FROM optical_data_points o
-          JOIN refractive_index_datasets d ON d.id = o.dataset_id
-          JOIN phases p ON p.id = d.phase_id
-          WHERE d.sample_id = s.id AND p.code = 'AMORPHOUS'
-        ) AS amor_max,
-        (
-          SELECT MIN(o.lambda_nm)
-          FROM optical_data_points o
-          JOIN refractive_index_datasets d ON d.id = o.dataset_id
-          JOIN phases p ON p.id = d.phase_id
-          WHERE d.sample_id = s.id AND p.code = 'CRYSTALLINE'
-        ) AS cryst_min,
-        (
-          SELECT MAX(o.lambda_nm)
-          FROM optical_data_points o
-          JOIN refractive_index_datasets d ON d.id = o.dataset_id
-          JOIN phases p ON p.id = d.phase_id
-          WHERE d.sample_id = s.id AND p.code = 'CRYSTALLINE'
-        ) AS cryst_max
-      FROM samples s
-      JOIN materials m ON m.id = s.material_id
-      JOIN sources src ON src.doi = s.source_doi
-      WHERE s.material_id = ?
-      ORDER BY s.number
-    `,
-    [materialId],
-  ).map((row) => ({
+type SampleSummaryRow = {
+  id: string;
+  material_id: number;
+  formulation: string;
+  number: number;
+  source_doi: string;
+  source_title: string;
+  first_author: string | null;
+  publication_year: number | null;
+  has_amorphous: number;
+  has_crystalline: number;
+  dataset_count: number;
+  amor_min: number | null;
+  amor_max: number | null;
+  cryst_min: number | null;
+  cryst_max: number | null;
+};
+
+const SAMPLE_SUMMARY_SELECT = `
+  SELECT
+    s.id,
+    s.material_id,
+    m.formulation,
+    s.number,
+    s.source_doi,
+    src.title AS source_title,
+    src.first_author,
+    src.publication_year,
+    EXISTS(
+      SELECT 1
+      FROM refractive_index_datasets d
+      JOIN phases p ON p.id = d.phase_id
+      WHERE d.sample_id = s.id AND p.code = 'AMORPHOUS'
+    ) AS has_amorphous,
+    EXISTS(
+      SELECT 1
+      FROM refractive_index_datasets d
+      JOIN phases p ON p.id = d.phase_id
+      WHERE d.sample_id = s.id AND p.code = 'CRYSTALLINE'
+    ) AS has_crystalline,
+    (
+      SELECT COUNT(*)
+      FROM refractive_index_datasets d
+      WHERE d.sample_id = s.id
+    ) AS dataset_count,
+    (
+      SELECT MIN(o.lambda_nm)
+      FROM optical_data_points o
+      JOIN refractive_index_datasets d ON d.id = o.dataset_id
+      JOIN phases p ON p.id = d.phase_id
+      WHERE d.sample_id = s.id AND p.code = 'AMORPHOUS'
+    ) AS amor_min,
+    (
+      SELECT MAX(o.lambda_nm)
+      FROM optical_data_points o
+      JOIN refractive_index_datasets d ON d.id = o.dataset_id
+      JOIN phases p ON p.id = d.phase_id
+      WHERE d.sample_id = s.id AND p.code = 'AMORPHOUS'
+    ) AS amor_max,
+    (
+      SELECT MIN(o.lambda_nm)
+      FROM optical_data_points o
+      JOIN refractive_index_datasets d ON d.id = o.dataset_id
+      JOIN phases p ON p.id = d.phase_id
+      WHERE d.sample_id = s.id AND p.code = 'CRYSTALLINE'
+    ) AS cryst_min,
+    (
+      SELECT MAX(o.lambda_nm)
+      FROM optical_data_points o
+      JOIN refractive_index_datasets d ON d.id = o.dataset_id
+      JOIN phases p ON p.id = d.phase_id
+      WHERE d.sample_id = s.id AND p.code = 'CRYSTALLINE'
+    ) AS cryst_max
+  FROM samples s
+  JOIN materials m ON m.id = s.material_id
+  JOIN sources src ON src.doi = s.source_doi
+`;
+
+function mapSampleSummary(row: SampleSummaryRow): SampleSummary {
+  return {
     id: String(row.id),
     materialId: asNumber(row.material_id),
     material: String(row.formulation),
@@ -198,7 +195,37 @@ export async function fetchSamples(materialId: number): Promise<SampleSummary[]>
     datasetCount: asNumber(row.dataset_count),
     amorphousRange: toRange(row.amor_min, row.amor_max),
     crystallineRange: toRange(row.cryst_min, row.cryst_max),
-  }));
+  };
+}
+
+export async function fetchSamples(materialId: number): Promise<SampleSummary[]> {
+  const database = await getDatabase();
+  return queryRows<SampleSummaryRow>(
+    database,
+    `${SAMPLE_SUMMARY_SELECT} WHERE s.material_id = ? ORDER BY s.number`,
+    [materialId],
+  ).map(mapSampleSummary);
+}
+
+/**
+ * Load summaries for specific sample ids, preserving the requested order.
+ * Ids that do not exist in the database are omitted.
+ */
+export async function fetchSampleSummaries(
+  sampleIds: string[],
+): Promise<SampleSummary[]> {
+  if (sampleIds.length === 0) return [];
+  const database = await getDatabase();
+  const placeholders = sampleIds.map(() => "?").join(", ");
+  const rows = queryRows<SampleSummaryRow>(
+    database,
+    `${SAMPLE_SUMMARY_SELECT} WHERE s.id IN (${placeholders})`,
+    sampleIds,
+  ).map(mapSampleSummary);
+  const byId = new Map(rows.map((sample) => [sample.id, sample]));
+  return sampleIds
+    .map((id) => byId.get(id))
+    .filter((sample): sample is SampleSummary => sample !== undefined);
 }
 
 function toRange(min: unknown, max: unknown): WavelengthRange | null {

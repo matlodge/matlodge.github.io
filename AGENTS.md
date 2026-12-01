@@ -79,6 +79,7 @@ Key architectural rules:
 | [src/App.tsx](src/App.tsx) | Owns application state, data loading, add/remove logic and page composition |
 | [src/components/SampleSelector.tsx](src/components/SampleSelector.tsx) | Material/sample dropdowns and Add button |
 | [src/components/SelectedSamples.tsx](src/components/SelectedSamples.tsx) | Selected-sample chips, colours and clear/remove actions |
+| [src/components/ShareDialog.tsx](src/components/ShareDialog.tsx) | Share-link dialog, URL field and clipboard copy |
 | [src/components/OpticalPlotGrid.tsx](src/components/OpticalPlotGrid.tsx) | Builds Plotly traces and shared x-axis state |
 | [src/components/PlotPanel.tsx](src/components/PlotPanel.tsx) | React wrapper around one Plotly chart |
 | [src/components/SampleDetails.tsx](src/components/SampleDetails.tsx) | Source and sample-preparation metadata cards |
@@ -87,6 +88,7 @@ Key architectural rules:
 | [src/lib/units.ts](src/lib/units.ts) | X-axis nm ↔ eV conversion, axis titles and hover labels |
 | [src/lib/formula.ts](src/lib/formula.ts) | Chemical-formula display formatting with Unicode subscript digits |
 | [src/lib/colors.ts](src/lib/colors.ts) | MATLAB `increasing_color3` palette for the selected lines |
+| [src/lib/share.ts](src/lib/share.ts) | `s01`, `s02`, … query-parameter parsing and share-URL building |
 | [src/types.ts](src/types.ts) | Shared TypeScript types |
 | [src/styles.css](src/styles.css) | Global styling and responsive plot grid |
 | [scripts/build_database.py](scripts/build_database.py) | CSV/TSV -> SQLite import pipeline |
@@ -98,7 +100,7 @@ Key architectural rules:
 
 ## Frontend behavior
 
-- The app is one screen; there is no router and no URL state persistence.
+- The app is one screen and there is no router. The only URL state is the optional `s01`, `s02`, … sample-selection parameters used by share links; they are read at startup and kept in sync with the current selection through `history.replaceState`.
 - Material and sample selection use native `<select>` controls, not searchable comboboxes.
 - Each sample option is labelled with its id, the source citation and the
   wavelength window shared by its amorphous and crystalline data
@@ -118,6 +120,7 @@ Key architectural rules:
   using the `nm` / `eV` control; either unit can be toggled between linear and
   logarithmic.
 - X-axis zoom is shared across the four charts; each chart is a separate Plotly instance.
+- The **Share** button in the plot header (right of the log-axis toggle) opens [src/components/ShareDialog.tsx](src/components/ShareDialog.tsx) with the current selection encoded as `s01`, `s02`, … in the query string. The dialog provides a read-only URL field and a clipboard-copy button. Opening a share link restores the selection; ids that no longer exist are skipped with a notice. The address bar is kept in sync with the selection via `history.replaceState`, so reloading or bookmarking preserves it without adding back/forward history entries.
 - The sample details cards show source DOI/title, extraction method, measurement method, fitting model, parameter availability, deposition method, thickness and capping layer.
 - The source line under the selector shows the publication title followed by the
   first author and year (`Title · Fang et al. (2021)`); the details cards repeat
@@ -157,6 +160,7 @@ The schema is defined in [scripts/build_database.py](scripts/build_database.py) 
 
 - **Add/modify a plot**: [src/components/OpticalPlotGrid.tsx](src/components/OpticalPlotGrid.tsx) for traces and chart assignment; [src/components/PlotPanel.tsx](src/components/PlotPanel.tsx) for Plotly layout and interaction.
 - **Change selection behavior**: [src/App.tsx](src/App.tsx), then [src/components/SampleSelector.tsx](src/components/SampleSelector.tsx) or [src/components/SelectedSamples.tsx](src/components/SelectedSamples.tsx).
+- **Change share links**: [src/lib/share.ts](src/lib/share.ts) for parameter encoding and parsing, the startup restore logic in [src/App.tsx](src/App.tsx), and [src/components/ShareDialog.tsx](src/components/ShareDialog.tsx) for the dialog.
 - **Change database queries or add query helpers**: [src/lib/sqlite.ts](src/lib/sqlite.ts); update shared types in [src/types.ts](src/types.ts).
 - **Change delta sign or interpolation**: [src/lib/delta.ts](src/lib/delta.ts); keep axis labels and tooltip text consistent.
 - **Change metadata cards**: [src/components/SampleDetails.tsx](src/components/SampleDetails.tsx).

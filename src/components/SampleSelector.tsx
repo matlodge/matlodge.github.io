@@ -42,7 +42,8 @@ export function SampleSelector({
           >
             {materials.map((material) => (
               <option key={material.id} value={material.id}>
-                {formatFormula(material.formulation)} ({material.sampleCount})
+                {formatFormula(material.formulation)} ({material.sampleCount}{" "}
+                {material.sampleCount === 1 ? "sample" : "samples"})
               </option>
             ))}
           </select>

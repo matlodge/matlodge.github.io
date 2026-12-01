@@ -76,8 +76,7 @@ export function SampleDetails({ selected }: SampleDetailsProps) {
     <section className="details-section" aria-labelledby="details-heading">
       <div className="section-heading">
         <div>
-          <p className="eyebrow">Provenance</p>
-          <h2 id="details-heading">Selected sample details</h2>
+          <h2 id="details-heading">Sample details</h2>
         </div>
       </div>
       <div className="details-grid">

@@ -30,16 +30,7 @@ export function SampleSelector({
 }: SampleSelectorProps) {
   return (
     <section className="selector-card" aria-labelledby="selector-heading">
-      <div className="selector-heading">
-        <div>
-          <p className="eyebrow">Phase comparison</p>
-          <h2 id="selector-heading">Build a sample set</h2>
-        </div>
-        <p className="selector-help">
-          Choose a material and sample, then add it to the comparison. Add as
-          many samples as you need.
-        </p>
-      </div>
+      <h2 id="selector-heading">Add a sample to the comparison</h2>
 
       <div className="selector-controls">
         <label className="field">

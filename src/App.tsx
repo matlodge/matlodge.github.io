@@ -12,7 +12,6 @@ import {
   fetchSampleSummaries,
 } from "./lib/sqlite";
 import { withPalette } from "./lib/colors";
-import { formatFormula } from "./lib/formula";
 import { buildShareUrl, parseSharedSampleIds } from "./lib/share";
 import { type XUnit } from "./lib/units";
 import type {
@@ -234,10 +233,6 @@ export default function App() {
     );
   }
 
-  const materialName =
-    materials.find((material) => material.id === materialId)?.formulation ?? "";
-  const sampleCountForMaterial = samples.length;
-
   return (
     <div className="app-shell">
       <header className="site-header">
@@ -249,7 +244,6 @@ export default function App() {
             aria-hidden="true"
           />
           <div>
-            <p className="brand-kicker">Optical phase-change materials database</p>
             <h1>Matlodge</h1>
             <p className="brand-subtitle">
               Refractive-index explorer for phase-change materials
@@ -304,17 +298,7 @@ export default function App() {
         <section className="explorer-section" aria-labelledby="explorer-heading">
           <div className="section-heading explorer-heading">
             <div>
-              <p className="eyebrow">Phase response</p>
               <h2 id="explorer-heading">Optical properties</h2>
-              {materialName && selected.length > 0 && (
-                <p className="section-note">
-                  Comparing {selected.length} sample
-                  {selected.length === 1 ? "" : "s"} across the database
-                  {sampleCountForMaterial > 0
-                    ? ` · ${sampleCountForMaterial} ${formatFormula(materialName)} samples available`
-                    : ""}
-                </p>
-              )}
             </div>
             <div className="plot-controls">
               <div className="unit-toggle" role="group" aria-label="X-axis units">

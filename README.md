@@ -24,7 +24,7 @@ The default comparison is `Δ = crystalline − amorphous`.
 
 ## Sharing a comparison
 
-Use the **Share** button in the **Phase response · Optical properties** header to open a dialog with a link to the current comparison. The selected samples are encoded in the query string as `s01`, `s02`, … in display order:
+Use the **Share** button in the **Optical properties** header to open a dialog with a link to the current comparison. The selected samples are encoded in the query string as `s01`, `s02`, … in display order:
 
 ```text
 https://matlodge.github.io/?s01=Sb2S3_2&s02=Ge2Sb2Te5_1

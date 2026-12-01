@@ -64,17 +64,17 @@ export function ShareDialog({ url, sampleCount, onClose }: ShareDialogProps) {
   return (
     <dialog
       ref={dialogRef}
-      className="share-dialog"
+      className="modal-dialog"
       aria-labelledby="share-dialog-title"
     >
-      <div className="share-dialog-body">
-        <div className="share-dialog-header">
+      <div className="modal-body">
+        <div className="modal-header">
           <div>
             <h2 id="share-dialog-title">Share this comparison</h2>
           </div>
           <button
             type="button"
-            className="share-dialog-close"
+            className="modal-close"
             onClick={onClose}
             aria-label="Close share dialog"
           >
@@ -82,7 +82,7 @@ export function ShareDialog({ url, sampleCount, onClose }: ShareDialogProps) {
           </button>
         </div>
 
-        <p className="share-dialog-description">
+        <p className="modal-description">
           {sampleCount > 0
             ? `Anyone with this link will open the same ${sampleCount} sample${
                 sampleCount === 1 ? "" : "s"
@@ -102,7 +102,7 @@ export function ShareDialog({ url, sampleCount, onClose }: ShareDialogProps) {
           />
           <button
             type="button"
-            className="share-copy-button"
+            className="modal-action-button"
             onClick={handleCopy}
           >
             {copyState === "copied" ? "Copied" : "Copy link"}
@@ -112,8 +112,8 @@ export function ShareDialog({ url, sampleCount, onClose }: ShareDialogProps) {
         <p
           className={
             copyState === "failed"
-              ? "share-feedback is-error"
-              : "share-feedback"
+              ? "modal-feedback is-error"
+              : "modal-feedback"
           }
           role="status"
           aria-live="polite"

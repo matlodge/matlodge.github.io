@@ -80,6 +80,7 @@ Key architectural rules:
 | [src/components/SampleSelector.tsx](src/components/SampleSelector.tsx) | Material/sample dropdowns and Add button |
 | [src/components/SelectedSamples.tsx](src/components/SelectedSamples.tsx) | Selected-sample chips, colours and clear/remove actions |
 | [src/components/ShareDialog.tsx](src/components/ShareDialog.tsx) | Share-link dialog, URL field and clipboard copy |
+| [src/components/DownloadDialog.tsx](src/components/DownloadDialog.tsx) | Sample-data download dialog and ZIP action |
 | [src/components/OpticalPlotGrid.tsx](src/components/OpticalPlotGrid.tsx) | Builds Plotly traces and shared x-axis state |
 | [src/components/PlotPanel.tsx](src/components/PlotPanel.tsx) | React wrapper around one Plotly chart |
 | [src/components/SampleDetails.tsx](src/components/SampleDetails.tsx) | Source and sample-preparation metadata cards |
@@ -89,6 +90,8 @@ Key architectural rules:
 | [src/lib/formula.ts](src/lib/formula.ts) | Chemical-formula display formatting with Unicode subscript digits |
 | [src/lib/colors.ts](src/lib/colors.ts) | MATLAB `increasing_color3` palette for the selected lines |
 | [src/lib/share.ts](src/lib/share.ts) | `s01`, `s02`, … query-parameter parsing and share-URL building |
+| [src/lib/sampleExport.ts](src/lib/sampleExport.ts) | Selected-sample ZIP, TSV datasets and README provenance export |
+| [src/lib/zip.ts](src/lib/zip.ts) | Minimal store-method ZIP writer and CRC32 |
 | [src/types.ts](src/types.ts) | Shared TypeScript types |
 | [src/styles.css](src/styles.css) | Global styling and responsive plot grid |
 | [scripts/build_database.py](scripts/build_database.py) | CSV/TSV -> SQLite import pipeline |
@@ -121,6 +124,7 @@ Key architectural rules:
   logarithmic.
 - X-axis zoom is shared across the four charts; each chart is a separate Plotly instance.
 - The **Share** button in the plot header (right of the log-axis toggle) opens [src/components/ShareDialog.tsx](src/components/ShareDialog.tsx) with the current selection encoded as `s01`, `s02`, … in the query string. The dialog provides a read-only URL field and a clipboard-copy button. Opening a share link restores the selection; ids that no longer exist are skipped with a notice. The address bar is kept in sync with the selection via `history.replaceState`, so reloading or bookmarking preserves it without adding back/forward history entries.
+- The **Download data** button in the Sample details header opens [src/components/DownloadDialog.tsx](src/components/DownloadDialog.tsx). It lists the selected samples and their exported files; **Download Samples** builds a `madloge-samples-YYYY-MM-DD_HH-MM-SS.zip` with a same-named top folder containing `README.md` and `<sample_id>_amorph.txt` / `<sample_id>_cryst.txt` TSV files (`lambda`, `n`, `k`). The README carries per-sample provenance and a Matlodge share URL; phases missing from the database are omitted.
 - The sample details cards show source DOI/title, extraction method, measurement method, fitting model, parameter availability, deposition method, thickness and capping layer.
 - The source line under the selector shows the publication title followed by the
   first author and year (`Title · Fang et al. (2021)`); the details cards repeat
@@ -161,6 +165,7 @@ The schema is defined in [scripts/build_database.py](scripts/build_database.py) 
 - **Add/modify a plot**: [src/components/OpticalPlotGrid.tsx](src/components/OpticalPlotGrid.tsx) for traces and chart assignment; [src/components/PlotPanel.tsx](src/components/PlotPanel.tsx) for Plotly layout and interaction.
 - **Change selection behavior**: [src/App.tsx](src/App.tsx), then [src/components/SampleSelector.tsx](src/components/SampleSelector.tsx) or [src/components/SelectedSamples.tsx](src/components/SelectedSamples.tsx).
 - **Change share links**: [src/lib/share.ts](src/lib/share.ts) for parameter encoding and parsing, the startup restore logic in [src/App.tsx](src/App.tsx), and [src/components/ShareDialog.tsx](src/components/ShareDialog.tsx) for the dialog.
+- **Change the data export**: [src/lib/sampleExport.ts](src/lib/sampleExport.ts) for filenames, TSV contents and README provenance; [src/lib/zip.ts](src/lib/zip.ts) for the archive writer; [src/components/DownloadDialog.tsx](src/components/DownloadDialog.tsx) for the dialog.
 - **Change database queries or add query helpers**: [src/lib/sqlite.ts](src/lib/sqlite.ts); update shared types in [src/types.ts](src/types.ts).
 - **Change delta sign or interpolation**: [src/lib/delta.ts](src/lib/delta.ts); keep axis labels and tooltip text consistent.
 - **Change metadata cards**: [src/components/SampleDetails.tsx](src/components/SampleDetails.tsx).

@@ -327,7 +327,7 @@ export default function App() {
               </label>
               <button
                 type="button"
-                className="share-button"
+                className="header-action-button"
                 onClick={() => setShareOpen(true)}
                 aria-haspopup="dialog"
               >

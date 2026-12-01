@@ -32,6 +32,15 @@ https://matlodge.github.io/?s01=Sb2S3_2&s02=Ge2Sb2Te5_1
 
 Opening the link restores that selection. Sample ids that are no longer present in the database are skipped and listed in a notice. The browser URL is also kept in sync with the current selection through `history.replaceState`, so reloading or bookmarking the page preserves it without adding history entries.
 
+## Downloading data
+
+The **Download data** button in the **Sample details** header opens a dialog listing the selected samples and their exported files. **Download Samples** creates a ZIP named `madloge-samples-YYYY-MM-DD_HH-MM-SS.zip` with a top folder of the same name containing:
+
+- `README.md` — provenance for each sample and a Matlodge URL that reopens the selection;
+- `<sample_id>_amorph.txt` and `<sample_id>_cryst.txt` — tab-separated `lambda` (nm), `n`, `k` data for the canonical amorphous and crystalline datasets.
+
+Only phases present in the database are included.
+
 ## Production build
 
 ```bash
@@ -97,6 +106,8 @@ src/                      React application
   lib/sqlite.ts           SQLite-WASM initialization and queries
   lib/delta.ts            Δn / Δk interpolation
   lib/share.ts            share-link parsing and URL building
-  components/             selector, share dialog, plot grid and details
+  lib/sampleExport.ts     selected-sample ZIP and README export
+  lib/zip.ts              minimal store-method ZIP writer
+  components/             selector, dialogs, plot grid and details
 doc/domain.puml            domain model
 ```

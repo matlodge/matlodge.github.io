@@ -41,6 +41,7 @@ App
 │   ├── PlotPanel  (Δn)
 │   └── PlotPanel  (Δk)
 ├── SampleDetails
+│   └── DownloadDialog  (only while open)
 ├── ShareDialog  (only while open)
 └── inline empty-state, notice and loading UI
 ```
@@ -65,17 +66,23 @@ App
 
 [src/components/ShareDialog.tsx](../src/components/ShareDialog.tsx) is the modal opened by the **Share** button in the plot header. It shows the current comparison URL in a read-only field, copies it to the clipboard with a success or failure message, and falls back to `document.execCommand("copy")` when the Clipboard API is unavailable.
 
+[src/components/DownloadDialog.tsx](../src/components/DownloadDialog.tsx) is the modal opened by **Download data** in the Sample details header. It lists the selected samples with the TSV files that will be exported, and **Download Samples** builds and downloads a ZIP archive. It reports archive-generation failures in the dialog.
+
 [src/components/OpticalPlotGrid.tsx](../src/components/OpticalPlotGrid.tsx) converts each selected sample into Plotly traces. It creates amorphous dashed traces and crystalline solid traces for n and k, and one Δn/Δk trace per sample. It maps the stored wavelength arrays onto the active x-axis unit (nm or eV), builds matching hover labels, and owns the shared x-axis range state so zooming one chart updates the other three. The range resets when the unit or log scale changes.
 
 [src/components/PlotPanel.tsx](../src/components/PlotPanel.tsx) is the React wrapper around Plotly. Each card is a `.plot-card` with an HTML header (title `h3` plus an optional crystalline/amorphous line key) above the Plotly div, so charts cannot cover the key. It creates the Plotly layout, calls `Plotly.react` when traces or layout change, listens for `plotly_relayout` to keep x-axis ranges synchronized, handles resize events, and purges the chart on unmount. This is the main interoperability layer between React and a non-React DOM library.
 
-[src/components/SampleDetails.tsx](../src/components/SampleDetails.tsx) renders the metadata cards for selected samples: source title, DOI link, extraction method, measurement method, fitting model, fitting-parameter availability, deposition method, thickness and capping layer. It also lists additional datasets that exist for a sample but are not plotted as the canonical phase pair.
+[src/components/SampleDetails.tsx](../src/components/SampleDetails.tsx) renders the metadata cards for selected samples: source title, DOI link, extraction method, measurement method, fitting model, fitting-parameter availability, deposition method, thickness and capping layer. It also lists additional datasets that exist for a sample but are not plotted as the canonical phase pair, and hosts the **Download data** button and [DownloadDialog](../src/components/DownloadDialog.tsx).
 
 ### Data access and derived calculations
 
 [src/lib/sqlite.ts](../src/lib/sqlite.ts) is the browser-side database layer. It initializes `sql.js` with the local WASM binary, fetches `data/matlodge.sqlite` with `fetch`, opens it read-only in memory, and exposes typed query functions: `fetchMaterials`, `fetchSampleCount`, `fetchSamples`, `fetchSampleSummaries` and `fetchSampleBundle`. The database promise is cached so the file is downloaded only once per page session.
 
 [src/lib/share.ts](../src/lib/share.ts) builds and parses share links. `buildShareUrl` clears the existing query string and writes `s01`, `s02`, … in selection order; `parseSharedSampleIds` reads those parameters in numeric order, drops duplicates and caps the list at eight samples. [App](../src/App.tsx) uses the parsed ids to load the matching summaries and bundles before the first render of the ready screen, then calls `history.replaceState` with `buildShareUrl` whenever the selection changes.
+
+[src/lib/sampleExport.ts](../src/lib/sampleExport.ts) builds the downloadable sample archive. It writes one TSV file per available phase (`lambda`, `n`, `k` in nm), a `README.md` with per-sample provenance and a canonical Matlodge share URL, and names the ZIP/folder `madloge-samples-YYYY-MM-DD_HH-MM-SS`. It also triggers the browser download.
+
+[src/lib/zip.ts](../src/lib/zip.ts) is a small dependency-free ZIP writer. It uses the store method (no compression), computes CRC32 checksums, writes UTF-8 filenames and little-endian headers, and returns a `Blob`.
 
 [src/lib/delta.ts](../src/lib/delta.ts) contains the pure delta calculation. Given an amorphous curve and a crystalline curve, it finds the overlapping wavelength range, chooses the denser measured grid, interpolates the other curve onto that grid, and calculates `Δn = n_crystalline − n_amorphous` and `Δk = k_crystalline − k_amorphous`. It does not extrapolate beyond measured ranges.
 
@@ -91,7 +98,7 @@ App
 
 ### Styling
 
-[src/styles.css](../src/styles.css) is the single global stylesheet. It defines CSS variables, the page background, the dark header, cards, selector controls, chips, plot layout, the share dialog, metadata cards, loading/error screens and responsive breakpoints. The 2 × 2 plot matrix is implemented with CSS Grid in the `.plot-grid` rule; the mobile breakpoint collapses it to one column.
+[src/styles.css](../src/styles.css) is the single global stylesheet. It defines CSS variables, the page background, the dark header, cards, selector controls, chips, plot layout, the share and download dialogs, metadata cards, loading/error screens and responsive breakpoints. The 2 × 2 plot matrix is implemented with CSS Grid in the `.plot-grid` rule; the mobile breakpoint collapses it to one column.
 
 ## Runtime flow
 
@@ -108,6 +115,7 @@ App
 11. Each [PlotPanel](../src/components/PlotPanel.tsx) updates its Plotly chart.
 12. Whenever the selection changes, [App](../src/App.tsx) rebuilds the `s01`, `s02`, … query string and calls `history.replaceState`, so reloading or bookmarking keeps the current comparison without adding history entries.
 13. Clicking Share builds the current URL with [src/lib/share.ts](../src/lib/share.ts) and opens [ShareDialog](../src/components/ShareDialog.tsx), which copies the link to the clipboard.
+14. Clicking Download data opens [DownloadDialog](../src/components/DownloadDialog.tsx); Download Samples passes the selection to [src/lib/sampleExport.ts](../src/lib/sampleExport.ts), which writes the per-phase TSV files and README, wraps them with [src/lib/zip.ts](../src/lib/zip.ts) and triggers the browser download.
 
 ## Database and data pipeline
 
@@ -134,6 +142,6 @@ For someone learning React and TypeScript in this project, read the files in thi
 3. [src/components/SampleSelector.tsx](../src/components/SampleSelector.tsx) and [src/components/SelectedSamples.tsx](../src/components/SelectedSamples.tsx) for basic props and events.
 4. [src/components/OpticalPlotGrid.tsx](../src/components/OpticalPlotGrid.tsx) and [src/components/PlotPanel.tsx](../src/components/PlotPanel.tsx) for derived data and third-party DOM integration.
 5. [src/components/SampleDetails.tsx](../src/components/SampleDetails.tsx) for presentational components.
-6. [src/lib/sqlite.ts](../src/lib/sqlite.ts), [src/lib/share.ts](../src/lib/share.ts) and [src/lib/delta.ts](../src/lib/delta.ts) for the non-React data layer.
+6. [src/lib/sqlite.ts](../src/lib/sqlite.ts), [src/lib/share.ts](../src/lib/share.ts), [src/lib/sampleExport.ts](../src/lib/sampleExport.ts), [src/lib/zip.ts](../src/lib/zip.ts) and [src/lib/delta.ts](../src/lib/delta.ts) for the non-React data layer.
 7. [scripts/build_database.py](../scripts/build_database.py) for how the data reaches the browser.
 8. [src/styles.css](../src/styles.css) for the visual layout.

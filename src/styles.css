@@ -459,7 +459,7 @@ h3 {
   flex-wrap: wrap;
 }
 
-.share-button {
+.header-action-button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -478,13 +478,13 @@ h3 {
     color 150ms ease;
 }
 
-.share-button:hover {
+.header-action-button:hover {
   border-color: var(--teal);
   color: #f0fdfa;
   background: var(--teal);
 }
 
-.share-button:focus-visible {
+.header-action-button:focus-visible {
   outline: 2px solid rgba(15, 118, 110, 0.45);
   outline-offset: 1px;
 }
@@ -570,7 +570,7 @@ h3 {
   gap: 16px;
 }
 
-.share-dialog {
+.modal-dialog {
   width: min(600px, calc(100% - 32px));
   padding: 0;
   border: 1px solid var(--line);
@@ -580,28 +580,28 @@ h3 {
   box-shadow: 0 30px 80px rgba(15, 23, 42, 0.25);
 }
 
-.share-dialog::backdrop {
+.modal-dialog::backdrop {
   background: rgba(15, 23, 42, 0.45);
   backdrop-filter: blur(2px);
 }
 
-.share-dialog-body {
+.modal-body {
   padding: 24px;
 }
 
-.share-dialog-header {
+.modal-header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
 }
 
-.share-dialog-header h2 {
+.modal-header h2 {
   margin-bottom: 0;
   font-size: 1.2rem;
 }
 
-.share-dialog-close {
+.modal-close {
   display: grid;
   place-items: center;
   width: 32px;
@@ -615,16 +615,23 @@ h3 {
   line-height: 1;
 }
 
-.share-dialog-close:hover {
+.modal-close:hover {
   color: #991b1b;
   background: #fee2e2;
 }
 
-.share-dialog-description {
+.modal-description {
   margin: 12px 0 0;
   color: var(--muted);
   font-size: 0.84rem;
   line-height: 1.5;
+}
+
+.modal-description code {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #eef2f7;
+  font-size: 0.76rem;
 }
 
 .share-url-row {
@@ -652,7 +659,7 @@ h3 {
   box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.12);
 }
 
-.share-copy-button {
+.modal-action-button {
   height: 44px;
   padding: 0 20px;
   border: 0;
@@ -665,24 +672,90 @@ h3 {
   transition: background 140ms ease;
 }
 
-.share-copy-button:hover {
+.modal-action-button:hover {
   background: var(--teal-dark);
 }
 
-.share-copy-button:focus-visible {
+.modal-action-button:focus-visible {
   outline: 2px solid rgba(15, 118, 110, 0.45);
   outline-offset: 2px;
 }
 
-.share-feedback {
+.modal-feedback {
   min-height: 1.2em;
   margin: 10px 0 0;
   color: var(--teal-dark);
   font-size: 0.78rem;
 }
 
-.share-feedback.is-error {
+.modal-feedback.is-error {
   color: #991b1b;
+}
+
+.download-list {
+  display: grid;
+  gap: 8px;
+  max-height: min(45vh, 360px);
+  margin: 18px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.download-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface-soft);
+}
+
+.download-list-main {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+  margin-right: auto;
+}
+
+.download-list-main strong {
+  font-size: 0.82rem;
+  letter-spacing: -0.01em;
+}
+
+.download-list-main small {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.download-list-files {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 6px;
+  max-width: 55%;
+}
+
+.download-list-files code {
+  padding: 2px 5px;
+  border-radius: 5px;
+  color: var(--ink-soft);
+  background: #eef2f7;
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.65rem;
+  white-space: nowrap;
+}
+
+.download-list-files span {
+  color: var(--muted);
+  font-size: 0.7rem;
+}
+
+.download-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 18px;
 }
 
 .plot-card {
@@ -1100,8 +1173,18 @@ h3 {
     flex-direction: column;
   }
 
-  .share-copy-button {
+  .modal-action-button {
     width: 100%;
+  }
+
+  .download-list li {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .download-list-files {
+    justify-content: flex-start;
+    max-width: 100%;
   }
 
   .site-footer {

@@ -1,6 +1,6 @@
 # Matlodge
 
-Matlodge is a static web explorer for the optical properties of phase-change materials. Select a material and one or more samples to compare refractive index `n` and extinction coefficient `k` for amorphous and crystalline phases, plus their contrast values `Δn` and `Δk`.
+Matlodge is a database and static web explorer for the optical properties of phase-change materials. Select a material and one or more samples to compare refractive index `n` and extinction coefficient `k` for amorphous and crystalline phases, plus their contrast values `Δn` and `Δk`.
 
 The site has no application backend. The data is compiled into a SQLite database and loaded in the browser with SQLite-WASM (`sql.js`).
 
@@ -38,8 +38,6 @@ The **Download data** button in the **Sample details** header opens a dialog lis
 
 - `README.md` — provenance for each sample and a Matlodge URL that reopens the selection;
 - `<sample_id>_amorph.txt` and `<sample_id>_cryst.txt` — tab-separated `lambda` (nm), `n`, `k` data for the canonical amorphous and crystalline datasets.
-
-Only phases present in the database are included.
 
 ## Production build
 
@@ -111,3 +109,7 @@ src/                      React application
   components/             selector, dialogs, plot grid and details
 doc/domain.puml            domain model
 ```
+
+## The name `Matlodge`
+
+Without many spoilers, the name of this project comes from the Twin Peaks TV series, where there is a "duality of lodges", just as there is a duality of phases in a phase-change material.

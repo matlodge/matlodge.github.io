@@ -94,9 +94,20 @@ export function SampleSelector({
         return (
           <p className="selected-source">
             <span className="source-label">Source</span>
-            <span className="source-line-title">
-              {selected?.sourceTitle ?? "Unknown source"}
-            </span>
+            {selected?.sourceDoi ? (
+              <a
+                className="source-line-title"
+                href={`https://doi.org/${selected.sourceDoi}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {selected.sourceTitle}
+              </a>
+            ) : (
+              <span className="source-line-title">
+                {selected?.sourceTitle ?? "Unknown source"}
+              </span>
+            )}
             {citation && <span className="source-line-citation">{citation}</span>}
           </p>
         );

@@ -281,6 +281,15 @@ h3 {
   text-overflow: ellipsis;
 }
 
+a.source-line-title {
+  text-decoration: none;
+}
+
+a.source-line-title:hover,
+a.source-line-title:focus-visible {
+  text-decoration: underline;
+}
+
 .source-line-citation {
   flex: none;
   color: var(--ink-soft);

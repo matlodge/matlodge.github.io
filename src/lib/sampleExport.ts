@@ -5,25 +5,15 @@ import type {
   SelectedSample,
 } from "../types";
 import { sourceCitation } from "./citation";
-import { formatFormula } from "./formula";
 import { buildShareUrl } from "./share";
 import { createZip, type ZipEntry } from "./zip";
 
 const SITE_URL = "https://matlodge.github.io/";
 
-const EXTRACTION_LABELS: Record<string, string> = {
-  DIGITIZED: "Digitized",
-  REPOSITORY: "Repository",
-  FROM_AUTHOR: "From author",
-  GENERATED_FROM_MODEL: "Generated from model",
-  SUPPLEMENTARY_MATERIAL: "Supplementary material",
-};
-
 export type ExportPhase = "amorphous" | "crystalline";
 
 export interface SampleDataFile {
   name: string;
-  phase: ExportPhase;
   dataset: DatasetWithCurve;
 }
 
@@ -40,11 +30,6 @@ function pad(value: number): string {
 
 function textOrFallback(value: string | null | undefined): string {
   return value && value.trim() ? value : "Not reported";
-}
-
-function extractionLabel(value: string | null | undefined): string {
-  if (!value) return "Not reported";
-  return EXTRACTION_LABELS[value] ?? value;
 }
 
 function thicknessLabel(value: number | null, text: string | null): string {
@@ -64,30 +49,12 @@ function cappingLayerLabel(sample: SelectedSample["bundle"]["sample"]): string {
     : `${text} ${sample.cappingMaterial}`;
 }
 
-function fittingParametersLabel(value: boolean | null): string {
-  if (value === null) return "Not reported";
-  return value ? "Available" : "Not available";
-}
-
 function phaseLabel(dataset: DatasetSummary): string {
   return dataset.phase === "AMORPHOUS" ? "amorphous" : "crystalline";
 }
 
 function variantLabel(dataset: DatasetSummary): string {
   return dataset.variant === "base" ? "" : ` (${dataset.variant})`;
-}
-
-function datasetDescription(dataset: DatasetWithCurve): string {
-  return [
-    phaseLabel(dataset),
-    dataset.variant === "base" ? null : `variant ${dataset.variant}`,
-    `extraction: ${extractionLabel(dataset.extractionMethod)}`,
-    `measurement: ${textOrFallback(dataset.measurementMethod)}`,
-    `fitting model: ${textOrFallback(dataset.fittingModel)}`,
-    `fitting parameters: ${fittingParametersLabel(dataset.hasFittingParameters)}`,
-  ]
-    .filter((part): part is string => Boolean(part))
-    .join("; ");
 }
 
 function safeFilePart(value: string): string {
@@ -103,14 +70,12 @@ export function sampleDataFiles(sample: SelectedSample): SampleDataFile[] {
   if (sample.bundle.amorphous) {
     files.push({
       name: datasetFileName(sample.summary.id, "amorphous"),
-      phase: "amorphous",
       dataset: sample.bundle.amorphous,
     });
   }
   if (sample.bundle.crystalline) {
     files.push({
       name: datasetFileName(sample.summary.id, "crystalline"),
-      phase: "crystalline",
       dataset: sample.bundle.crystalline,
     });
   }
@@ -133,7 +98,7 @@ function archiveBaseName(timestamp: Date): string {
   const time = `${pad(timestamp.getHours())}-${pad(timestamp.getMinutes())}-${pad(
     timestamp.getSeconds(),
   )}`;
-  return `madloge-samples-${day}_${time}`;
+  return `matlodge-samples-${day}_${time}`;
 }
 
 function timestampLabel(timestamp: Date): string {
@@ -158,7 +123,6 @@ function missingPhaseNote(sample: SelectedSample): string | null {
 
 function buildReadme(
   selected: SelectedSample[],
-  folder: string,
   timestamp: Date,
 ): string {
   const shareUrl = buildShareUrl(
@@ -168,24 +132,20 @@ function buildReadme(
   const lines: string[] = [
     "# Matlodge sample data",
     "",
-    `Downloaded: ${timestampLabel(timestamp)}`,
-    `Samples: ${selected.length}`,
+    `- Downloaded: ${timestampLabel(timestamp)}`,
+    `- Samples: ${selected.length}`,
     "",
-    "Open this selection in Matlodge:",
-    "",
-    shareUrl,
+    `Open this selection in Matlodge: ${shareUrl}`,
     "",
     "## Archive contents",
     "",
-    "Each `.txt` file is a tab-separated table with the columns `lambda` (wavelength in nm), `n`, and `k`.",
+    "Two `.txt` files are included for each sample: one for the amorphous phase and one for the crystalline phase. Each file is a tab-separated table with the columns `lambda` (wavelength in nm), `n`, and `k`.",
     "",
   ];
 
   for (const sample of selected) {
     for (const file of sampleDataFiles(sample)) {
-      lines.push(
-        `- \`${file.name}\` — \`${sample.summary.id}\`, ${file.phase} dataset`,
-      );
+      lines.push(`- \`${file.name}\``);
     }
   }
 
@@ -197,9 +157,8 @@ function buildReadme(
 
   for (const sample of selected) {
     const metadata = sample.bundle.sample;
-    const files = sampleDataFiles(sample);
     lines.push(
-      `### ${sample.summary.id} — ${formatFormula(sample.summary.material)}`,
+      `### ${sample.summary.id}`,
       "",
       `- **Source:** ${metadata.sourceTitle}`,
     );
@@ -269,7 +228,7 @@ export function createSampleArchive(
     }
   }
 
-  const readme = buildReadme(selected, folder, timestamp);
+  const readme = buildReadme(selected, timestamp);
   const entries: ZipEntry[] = [
     { name: `${folder}/`, data: "" },
     { name: `${folder}/README.md`, data: readme },

@@ -30,7 +30,7 @@ Use the **Share** button in the **Optical properties** header to open a dialog w
 https://matlodge.github.io/?s01=Sb2S3_2&s02=Ge2Sb2Te5_1
 ```
 
-Opening the link restores that selection. Sample ids that are no longer present in the database are skipped and listed in a notice. The browser URL is also kept in sync with the current selection through `history.replaceState`, so reloading or bookmarking the page preserves it without adding history entries.
+Opening the link restores that selection. The material and sample dropdowns are also set to `s01`, so the source line under the selector matches the first shared sample; because that sample is already selected, **Add sample** is disabled. Sample ids that are no longer present in the database are skipped and listed in a notice. The browser URL is also kept in sync with the current selection through `history.replaceState`, so reloading or bookmarking the page preserves it without adding history entries.
 
 ## Downloading data
 

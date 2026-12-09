@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { OpticalPlotGrid } from "./components/OpticalPlotGrid";
 import { SampleDetails } from "./components/SampleDetails";
 import { SampleSelector } from "./components/SampleSelector";
@@ -71,6 +71,9 @@ export default function App() {
   const [logX, setLogX] = useState(false);
   const [xUnit, setXUnit] = useState<XUnit>("nm");
   const [shareOpen, setShareOpen] = useState(false);
+  // Sample to preselect in the selector after restoring a share link. It is
+  // consumed once so later material changes keep the default first sample.
+  const pendingSampleId = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -92,6 +95,7 @@ export default function App() {
         setMaterials(materialList);
         setTotalSamples(sampleCount);
         setSelected(shared.samples);
+        pendingSampleId.current = shared.samples[0]?.summary.id ?? null;
         setMaterialId(
           (current) =>
             current ??
@@ -128,7 +132,13 @@ export default function App() {
       .then((sampleList) => {
         if (cancelled) return;
         setSamples(sampleList);
-        setSampleId(sampleList[0]?.id ?? "");
+        const pending = pendingSampleId.current;
+        pendingSampleId.current = null;
+        const preferred =
+          pending && sampleList.some((sample) => sample.id === pending)
+            ? pending
+            : null;
+        setSampleId(preferred ?? sampleList[0]?.id ?? "");
       })
       .catch((error: unknown) => {
         if (cancelled) return;

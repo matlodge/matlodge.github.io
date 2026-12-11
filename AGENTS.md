@@ -194,7 +194,6 @@ External metadata validation, if available:
 
 ```bash
 frictionless validate data/datapackage.json
-csvwvalidate data/pcms.csv-metadata.json
 ```
 
 ## Gotchas

@@ -8,7 +8,7 @@ Matlodge is a static single-page web explorer for the optical properties of phas
 
 There is no application backend and no HTTP API. The site ships a read-only SQLite database as a static asset and queries it in the browser with `sql.js` (SQLite-WASM).
 
-The current user-facing documentation is [README.md](README.md) and the detailed code walkthrough is [doc/app_internals_description.md](doc/app_internals_description.md). Treat the code, tests and these documents as the source of truth.
+User-facing documentation is [README.md](README.md); the narrative code walkthrough is [doc/app_internals_description.md](doc/app_internals_description.md). This file is the operational reference for coding agents: commands, invariants, current data state, gotchas and verification. Treat the code, tests and these documents as the source of truth.
 
 ## Quick start
 
@@ -25,7 +25,7 @@ Useful commands:
 ```bash
 npm run db:build      # data/ -> public/data/matlodge.sqlite
 npm run dev           # Vite development server
-npm run test:db       # Python parser/import tests
+npm run test:db       # Python parser, import and docs tests
 npm run build         # TypeScript check + Vite production build
 npm run preview       # Preview dist/
 ```
@@ -40,7 +40,7 @@ The production site is written to `dist/`. Node 24 is used locally; Vite 7 requi
 - Metadata-only samples are not inserted because the domain model requires each sample to have datasets.
 - The generated database is `public/data/matlodge.sqlite`. It is gitignored and must be regenerated, not hand-edited.
 - The build report is `build/db-report.json`; it is also gitignored and is not served to the browser.
-- The database build currently succeeds and `npm run test:db` runs 9 passing tests.
+- The database build currently succeeds and `npm run test:db` runs 11 passing tests.
 
 ## Architecture
 
@@ -89,13 +89,17 @@ Key architectural rules:
 | [src/lib/units.ts](src/lib/units.ts) | X-axis nm ↔ eV conversion, axis titles and hover labels |
 | [src/lib/formula.ts](src/lib/formula.ts) | Chemical-formula display formatting with Unicode subscript digits |
 | [src/lib/colors.ts](src/lib/colors.ts) | MATLAB `increasing_color3` palette for the selected lines |
+| [src/lib/citation.ts](src/lib/citation.ts) | Source citation formatting from first author and year |
 | [src/lib/share.ts](src/lib/share.ts) | `s01`, `s02`, … query-parameter parsing and share-URL building |
 | [src/lib/sampleExport.ts](src/lib/sampleExport.ts) | Selected-sample ZIP, TSV datasets and README provenance export |
 | [src/lib/zip.ts](src/lib/zip.ts) | Minimal store-method ZIP writer and CRC32 |
 | [src/types.ts](src/types.ts) | Shared TypeScript types |
+| [src/plotly.d.ts](src/plotly.d.ts) | Type declarations for the untyped Plotly distribution |
+| [src/vite-env.d.ts](src/vite-env.d.ts) | Vite client and `import.meta.env` type declarations |
 | [src/styles.css](src/styles.css) | Global styling and responsive plot grid |
 | [scripts/build_database.py](scripts/build_database.py) | CSV/TSV -> SQLite import pipeline |
 | [scripts/test_build_database.py](scripts/test_build_database.py) | Parser and current-data build tests |
+| [scripts/test_docs.py](scripts/test_docs.py) | Checks that every TypeScript source file appears in the repository map |
 | [data/](data/) | Raw metadata and TSV optical files |
 | [doc/domain.puml](doc/domain.puml) | Domain model |
 | [.github/workflows/deploy.yml](.github/workflows/deploy.yml) | GitHub Pages build/deploy workflow |
@@ -170,7 +174,7 @@ The schema is defined in [scripts/build_database.py](scripts/build_database.py) 
 - **Change delta sign or interpolation**: [src/lib/delta.ts](src/lib/delta.ts); keep axis labels and tooltip text consistent.
 - **Change metadata cards**: [src/components/SampleDetails.tsx](src/components/SampleDetails.tsx).
 - **Change visual layout**: [src/styles.css](src/styles.css).
-- **Change import rules, schema or sample counts**: [scripts/build_database.py](scripts/build_database.py), then update tests, [README.md](README.md), [doc/app_internals_description.md](doc/app_internals_description.md) and this file as needed.
+- **Change import rules, schema or sample counts**: [scripts/build_database.py](scripts/build_database.py), then update the tests and the current-state figures in this file. Update [README.md](README.md) and [doc/app_internals_description.md](doc/app_internals_description.md) only when user-facing behavior or the architecture changes.
 - **Change deployment**: [vite.config.ts](vite.config.ts) and [.github/workflows/deploy.yml](.github/workflows/deploy.yml).
 
 ## Verification
@@ -181,6 +185,8 @@ Run before finishing a change:
 npm run test:db
 npm run build
 ```
+
+`npm run test:db` also runs [scripts/test_docs.py](scripts/test_docs.py), which checks that every `src/**/*.ts(x)` file appears in the repository map above.
 
 The UI has been smoke-tested with headless Chromium at desktop and mobile sizes, including adding/removing samples and checking for horizontal overflow. There is currently no committed React unit, component or Playwright E2E test suite; do not assume those commands exist. If you add one, add the corresponding dependency, configuration, npm script and CI step.
 

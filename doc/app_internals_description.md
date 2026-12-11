@@ -4,7 +4,7 @@ This document describes how the Matlodge web explorer is built and how its files
 
 ## Architecture at a glance
 
-Matlodge is a static single-page application. The browser loads HTML, JavaScript, CSS and a SQLite database from the same static site; there is no application backend and no HTTP API. React renders the interface, and SQLite-WASM (the `sql.js` library) reads the database inside the browser. Vite compiles the source and copies the deployable files into `dist/`. User-facing build instructions are in [README.md](../README.md).
+Matlodge is a static single-page application. The browser loads HTML, JavaScript, CSS and a SQLite database from the same static site; there is no application backend and no HTTP API. React renders the interface, and SQLite-WASM (the `sql.js` library) reads the database inside the browser. Vite compiles the source and copies the deployable files into `dist/`. User-facing build instructions are in [README.md](../README.md). Operational rules, commands, current data counts and verification steps live in [AGENTS.md](../AGENTS.md); this document explains how the code fits together.
 
 The HTML entry point is [index.html](../index.html), which contains only a `<div id="root">` element. The browser bundle is created from [src/main.tsx](../src/main.tsx).
 
@@ -121,17 +121,19 @@ App
 
 The database is generated from the raw files by [scripts/build_database.py](../scripts/build_database.py). It reads [data/pcms.csv](../data/pcms.csv) and the TSV files under [data/](../data/), applies the import policy, and writes `public/data/matlodge.sqlite` plus `build/db-report.json`.
 
-The schema follows [doc/domain.puml](domain.puml) and contains tables for materials, sources, samples, capping layers, refractive-index datasets, optical data points, phases, extraction methods, measurement methods, fitting models, deposition methods and build information. Thicknesses that are not a single numeric nm value are kept as text (`samples.pcm_thickness_text`, `capping_layers.thickness_text`) rather than dropping the sample; the generated database currently contains 80 samples, 163 datasets and 233,441 data points.
+The schema follows [doc/domain.puml](domain.puml) and contains tables for materials, sources, samples, capping layers, refractive-index datasets, optical data points, phases, extraction methods, measurement methods, fitting models, deposition methods and build information. The import policy, thickness handling and current sample, dataset and data-point counts are maintained in [AGENTS.md](../AGENTS.md); this document covers how the builder fits into the architecture.
 
 The database builder is tested by [scripts/test_build_database.py](../scripts/test_build_database.py). It is not part of the browser bundle; it runs in development, CI or the static-host build step.
 
 ## Build and deployment
 
-[package.json](../package.json) defines the npm commands. `npm run db:build` runs the Python database builder, `npm run dev` starts Vite, `npm run test:db` runs the Python tests, and `npm run build` validates TypeScript and creates the static site in `dist/`. The `predev` and `prebuild` hooks regenerate the database automatically.
+[package.json](../package.json) defines the npm commands and the `predev`/`prebuild` hooks that regenerate the database automatically. The authoritative command list and verification steps are in [AGENTS.md](../AGENTS.md#quick-start).
 
 [vite.config.ts](../vite.config.ts) configures Vite with relative asset paths, React support and separate chunks for Plotly and SQLite. Relative paths let the same build work at a site root or under a GitHub Pages repository subpath.
 
 The GitHub Pages deployment workflow is [.github/workflows/deploy.yml](../.github/workflows/deploy.yml). It builds the database, runs the tests, builds the frontend and publishes `dist/` to the organization site `matlodge/matlodge.github.io` at `https://matlodge.github.io/`.
+
+The documentation-map check in [scripts/test_docs.py](../scripts/test_docs.py) runs with `npm run test:db` and verifies that every TypeScript source file is listed in the [AGENTS.md repository map](../AGENTS.md#repository-map).
 
 ## Suggested reading order
 

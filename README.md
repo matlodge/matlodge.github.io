@@ -4,6 +4,11 @@ Matlodge is a database and static web explorer for the optical properties of pha
 
 The site has no application backend. The data is compiled into a SQLite database and loaded in the browser with SQLite-WASM (`sql.js`).
 
+## Documentation
+
+- [doc/app_internals_description.md](doc/app_internals_description.md) — code walkthrough and architecture for developers.
+- [AGENTS.md](AGENTS.md) — commands, invariants, current data state and verification steps for contributors and coding agents.
+
 ## Quick start
 
 ```bash
@@ -64,7 +69,7 @@ It writes:
 - `public/data/matlodge.sqlite` — the runtime database;
 - `build/db-report.json` — import counts, skipped rows, warnings and parsed-file statistics.
 
-Every metadata row is imported. A thickness that is a single value in nm is stored numerically; ambiguous values (`100 nm and 1 µm`, `600-750 nm`, atomic-layer films) keep their original text in `pcm_thickness_text` / `capping_layers.thickness_text`, so neither the sample nor its optical data is lost. With the current data that gives **80 samples** and **163 datasets**. Missing optional values are stored as `NULL`.
+Every metadata row is imported. A thickness that is a single value in nm is stored numerically; ambiguous values (`100 nm and 1 µm`, `600-750 nm`, atomic-layer films) keep their original text in `pcm_thickness_text` / `capping_layers.thickness_text`, so neither the sample nor its optical data is lost. Current import counts are kept in the [current expected state in AGENTS.md](AGENTS.md#current-expected-state). Missing optional values are stored as `NULL`.
 
 Run the database checks with:
 

@@ -80,6 +80,7 @@ Key architectural rules:
 | [src/components/SampleSelector.tsx](src/components/SampleSelector.tsx) | Material/sample dropdowns and Add button |
 | [src/components/SelectedSamples.tsx](src/components/SelectedSamples.tsx) | Selected-sample chips, colours and clear/remove actions |
 | [src/components/ShareDialog.tsx](src/components/ShareDialog.tsx) | Share-link dialog, URL field and clipboard copy |
+| [src/components/AboutDialog.tsx](src/components/AboutDialog.tsx) | About dialog with project, provenance, license, citation and contribution information |
 | [src/components/DownloadDialog.tsx](src/components/DownloadDialog.tsx) | Sample-data download dialog and ZIP action |
 | [src/components/OpticalPlotGrid.tsx](src/components/OpticalPlotGrid.tsx) | Builds Plotly traces and shared x-axis state |
 | [src/components/PlotPanel.tsx](src/components/PlotPanel.tsx) | React wrapper around one Plotly chart |

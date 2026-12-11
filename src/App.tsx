@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AboutDialog } from "./components/AboutDialog";
 import { OpticalPlotGrid } from "./components/OpticalPlotGrid";
 import { SampleDetails } from "./components/SampleDetails";
 import { SampleSelector } from "./components/SampleSelector";
@@ -23,6 +24,7 @@ import type {
 
 const MAX_SAMPLES = 8;
 const LOGO_URL = `${import.meta.env.BASE_URL}favicon.svg`;
+const REPO_URL = "https://github.com/matlodge/matlodge.github.io";
 
 type AppStatus = "loading" | "ready" | "error";
 
@@ -71,6 +73,7 @@ export default function App() {
   const [logX, setLogX] = useState(false);
   const [xUnit, setXUnit] = useState<XUnit>("nm");
   const [shareOpen, setShareOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   // Sample to preselect in the selector after restoring a share link. It is
   // consumed once so later material changes keep the default first sample.
   const pendingSampleId = useRef<string | null>(null);
@@ -213,6 +216,7 @@ export default function App() {
   }, [status, selectedSampleIds]);
 
   const closeShare = useCallback(() => setShareOpen(false), []);
+  const closeAbout = useCallback(() => setAboutOpen(false), []);
 
   if (status === "loading") {
     return (
@@ -260,15 +264,57 @@ export default function App() {
             </p>
           </div>
         </div>
-        <div className="header-stats" aria-label="Database summary">
-          <div>
-            <strong>{materials.length}</strong>
-            <span>materials</span>
+        <div className="header-meta">
+          <div className="header-stats" aria-label="Database summary">
+            <div>
+              <strong>{materials.length}</strong>
+              <span>materials</span>
+            </div>
+            <div>
+              <strong>{totalSamples}</strong>
+              <span>samples</span>
+            </div>
           </div>
-          <div>
-            <strong>{totalSamples}</strong>
-            <span>samples with data</span>
-          </div>
+          <a
+            className="header-meta-button"
+            href={REPO_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.203 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.31.678.921.678 1.856 0 1.34-.012 2.42-.012 2.75 0 .267.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z" />
+            </svg>
+            Code &amp; Data
+          </a>
+          <button
+            type="button"
+            className="header-meta-button"
+            onClick={() => setAboutOpen(true)}
+            aria-haspopup="dialog"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <line x1="12" y1="16" x2="12" y2="11" />
+              <line x1="12" y1="8" x2="12.01" y2="8" />
+            </svg>
+            About
+          </button>
         </div>
       </header>
 
@@ -409,6 +455,8 @@ export default function App() {
           onClose={closeShare}
         />
       )}
+
+      {aboutOpen && <AboutDialog repoUrl={REPO_URL} onClose={closeAbout} />}
     </div>
   );
 }

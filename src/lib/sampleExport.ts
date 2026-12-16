@@ -183,8 +183,15 @@ function buildReadme(
         metadata.pcmThicknessText,
       )}`,
       `- **Capping layer:** ${cappingLayerLabel(metadata)}`,
-      "",
     );
+
+    const notes = metadata.notes?.trim();
+    if (notes) {
+      const normalizedNotes = notes.replace(/\r\n?/g, "\n").replace(/\n/g, "\n  ");
+      lines.push(`- **Notes:** ${normalizedNotes}`);
+    }
+
+    lines.push("");
 
     const missingPhase = missingPhaseNote(sample);
     if (missingPhase) lines.push("", missingPhase);

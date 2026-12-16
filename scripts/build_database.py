@@ -82,6 +82,7 @@ class MetadataRow:
     thickness_nm: float | None
     capping_layer: dict[str, str | float | None] | None
     thickness_text: str | None = None
+    notes: str | None = None
     first_author: str | None = None
     publication_year: int | None = None
     warnings: list[str] = field(default_factory=list)
@@ -326,6 +327,7 @@ def load_metadata(
                 deposition_method=optional(raw.get("deposition_method")),
                 thickness_nm=thickness_nm,
                 thickness_text=thickness_text,
+                notes=optional(raw.get("notes")),
                 capping_layer=capping_layer,
                 first_author=source_authors.get(source_doi),
                 publication_year=source_years.get(source_doi),
@@ -486,6 +488,7 @@ def create_schema(connection: sqlite3.Connection) -> None:
             source_doi TEXT NOT NULL REFERENCES sources(doi),
             pcm_thickness_nm REAL,
             pcm_thickness_text TEXT,
+            notes TEXT,
             deposition_method_id INTEGER REFERENCES deposition_methods(id),
             UNIQUE (material_id, number)
         );
@@ -640,8 +643,8 @@ def write_database(
                 """
                 INSERT INTO samples (
                     id, material_id, number, source_doi, pcm_thickness_nm,
-                    pcm_thickness_text, deposition_method_id
-                ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    pcm_thickness_text, notes, deposition_method_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     sample_id,
@@ -650,6 +653,7 @@ def write_database(
                     row.source_doi,
                     row.thickness_nm,
                     row.thickness_text,
+                    row.notes,
                     deposition_ids.get(row.deposition_method),
                 ),
             )

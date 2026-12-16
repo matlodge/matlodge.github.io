@@ -308,6 +308,7 @@ export async function fetchSampleBundle(sampleId: string): Promise<SampleBundle>
     publication_year: number | null;
     pcm_thickness_nm: number | null;
     pcm_thickness_text: string | null;
+    notes: string | null;
     deposition_method: string | null;
     capping_material: string | null;
     capping_thickness_nm: number | null;
@@ -326,6 +327,7 @@ export async function fetchSampleBundle(sampleId: string): Promise<SampleBundle>
         src.publication_year,
         s.pcm_thickness_nm,
         s.pcm_thickness_text,
+        s.notes,
         dm.name AS deposition_method,
         cl.material AS capping_material,
         cl.thickness_nm AS capping_thickness_nm,
@@ -354,6 +356,7 @@ export async function fetchSampleBundle(sampleId: string): Promise<SampleBundle>
     publicationYear: asNullableNumber(row.publication_year),
     pcmThicknessNm: asNullableNumber(row.pcm_thickness_nm),
     pcmThicknessText: asNullableString(row.pcm_thickness_text),
+    notes: asNullableString(row.notes),
     depositionMethod: asNullableString(row.deposition_method),
     cappingMaterial: asNullableString(row.capping_material),
     cappingThicknessNm: asNullableNumber(row.capping_thickness_nm),

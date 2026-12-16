@@ -65,6 +65,7 @@ export interface SampleMetadata {
   publicationYear: number | null;
   pcmThicknessNm: number | null;
   pcmThicknessText: string | null;
+  notes: string | null;
   depositionMethod: string | null;
   cappingMaterial: string | null;
   cappingThicknessNm: number | null;

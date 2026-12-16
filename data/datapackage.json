@@ -147,6 +147,12 @@
             "title": "Publication year",
             "type": "integer",
             "description": "Year the source publication appeared."
+          },
+          {
+            "name": "notes",
+            "title": "Notes",
+            "type": "string",
+            "description": "Optional free-text notes with observations about the sample."
           }
         ]
       }

@@ -196,6 +196,10 @@ export function SampleDetails({ selected }: SampleDetailsProps) {
                     .join(", ")}
                 </p>
               )}
+
+              {sample.bundle.sample.notes?.trim() && (
+                <p className="sample-notes">{sample.bundle.sample.notes}</p>
+              )}
             </article>
           );
         })}

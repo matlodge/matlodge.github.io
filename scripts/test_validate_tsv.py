@@ -15,10 +15,11 @@ class ValidateTsvTests(unittest.TestCase):
     def test_valid_without_header(self):
         self.assertEqual(self.validate_content("400\t2.5\t0.1\n410\t2.6\t0.2\n"), [])
 
-    def test_valid_with_header(self):
-        self.assertEqual(
-            self.validate_content("lambda\tn\tk\n400\t2.5\t0.1\n"), []
-        )
+    def test_headers_are_rejected(self):
+        for header in ("lambda\tn\tk", "nm\tn\tk"):
+            errors = self.validate_content(f"{header}\n400\t2.5\t0.1\n")
+            self.assertTrue(any("not a real number" in e for e in errors))
+            self.assertFalse(any("found" in e for e in errors))
 
     def test_column_count_and_blank_lines(self):
         errors = self.validate_content("400\t2.5\n\n400\t2.5\t0.1\t\n")
@@ -40,8 +41,10 @@ class ValidateTsvTests(unittest.TestCase):
     def test_boundary_values(self):
         self.assertEqual(self.validate_content("400\t2.5\t0\n"), [])
 
-    def test_bad_header_and_no_data(self):
-        self.assertTrue(any("header" in e for e in self.validate_content("lambda\tn\tx\n")))
+    def test_header_only_and_no_data(self):
+        errors = self.validate_content("lambda\tn\tk\n")
+        self.assertTrue(any("not a real number" in e for e in errors))
+        self.assertTrue(any("no data rows" in e for e in errors))
         self.assertTrue(any("no data rows" in e for e in self.validate_content("")))
 
     def test_main_exit_codes(self):

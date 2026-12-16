@@ -4,8 +4,7 @@
 An optical data file must be a UTF-8 tab-separated file with exactly three
 columns: wavelength in nm (``lambda``), refractive index ``n`` and extinction
 coefficient ``k``. All three values are mandatory and must be finite real
-numbers; ``lambda > 0``, ``n > 0`` and ``k >= 0``. A header row is optional, but when
-present it must name the three columns ``lambda``, ``n`` and ``k``.
+numbers; ``lambda > 0``, ``n > 0`` and ``k >= 0``. Header rows are not allowed.
 """
 
 from __future__ import annotations
@@ -32,11 +31,9 @@ def validate_tsv(path: Path | str) -> list[str]:
         return [f"cannot decode file as UTF-8: {error}"]
 
     errors: list[str] = []
-    lines = text.splitlines()
     data_rows = 0
-    header_seen = False
 
-    for line_number, line in enumerate(lines, start=1):
+    for line_number, line in enumerate(text.splitlines(), start=1):
         if line == "" or not line.strip():
             errors.append(f"line {line_number}: blank line is not allowed")
             continue
@@ -49,20 +46,9 @@ def validate_tsv(path: Path | str) -> list[str]:
             )
             continue
 
-        values = [part.strip() for part in parts]
-        if values[0].lower() == "lambda":
-            if header_seen or data_rows:
-                errors.append(f"line {line_number}: unexpected header row")
-                continue
-            header_seen = True
-            if [value.lower() for value in values] != list(EXPECTED_COLUMNS):
-                errors.append(
-                    f"line {line_number}: header must be 'lambda\\tn\\tk'"
-                )
-            continue
-
         numbers: list[float] = []
-        for column, value in zip(EXPECTED_COLUMNS, values):
+        for column, raw_value in zip(EXPECTED_COLUMNS, parts):
+            value = raw_value.strip()
             if value == "":
                 errors.append(f"line {line_number}: missing value for {column}")
                 continue
@@ -83,15 +69,15 @@ def validate_tsv(path: Path | str) -> list[str]:
             continue
         if numbers[0] <= 0:
             errors.append(
-                f"line {line_number}: lambda value {values[0]!r} must be positive"
+                f"line {line_number}: lambda value {parts[0].strip()!r} must be positive"
             )
         if numbers[1] <= 0:
             errors.append(
-                f"line {line_number}: n value {values[1]!r} must be positive"
+                f"line {line_number}: n value {parts[1].strip()!r} must be positive"
             )
         if numbers[2] < 0:
             errors.append(
-                f"line {line_number}: k value {values[2]!r} must be non-negative"
+                f"line {line_number}: k value {parts[2].strip()!r} must be non-negative"
             )
         if numbers[0] <= 0 or numbers[1] <= 0 or numbers[2] < 0:
             continue

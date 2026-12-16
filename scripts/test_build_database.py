@@ -117,9 +117,8 @@ class OpticalFileParsingTests(unittest.TestCase):
         self.assertEqual(dataset.lambda_nm, [400.0, 410.0])
         self.assertEqual(warnings, [])
 
-    def test_header_and_deduplication(self):
+    def test_deduplication(self):
         content = (
-            "lambda\tn\tk\n"
             "400\t2.5\t0.1\n"
             "400\t9.9\t9.9\n"
             "420\t2.7\t0.3\n"
@@ -137,14 +136,19 @@ class OpticalFileParsingTests(unittest.TestCase):
         self.assertEqual(warnings, [])
 
     def test_invalid_tsv_is_rejected(self):
-        content = "lambda\tn\tk\n400\t2.5\t0.1\n410\tNaN\t0.2\n"
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "RuSbTe_1_cryst.txt"
-            path.write_text(content, encoding="utf-8")
-            dataset, warnings, stats = db.parse_optical_file(path)
-        self.assertIsNone(dataset)
-        self.assertTrue(any("not a real number" in warning for warning in warnings))
-        self.assertIn("validationErrors", stats)
+        for content in (
+            "lambda\tn\tk\n400\t2.5\t0.1\n",
+            "400\t2.5\t0.1\n410\tNaN\t0.2\n",
+        ):
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / "RuSbTe_1_cryst.txt"
+                path.write_text(content, encoding="utf-8")
+                dataset, warnings, stats = db.parse_optical_file(path)
+            self.assertIsNone(dataset)
+            self.assertTrue(
+                any("not a real number" in warning for warning in warnings)
+            )
+            self.assertIn("validationErrors", stats)
 
 
 if __name__ == "__main__":

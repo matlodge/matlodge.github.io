@@ -452,7 +452,6 @@ def create_schema(connection: sqlite3.Connection) -> None:
         CREATE TABLE sources (
             doi TEXT PRIMARY KEY,
             title TEXT NOT NULL,
-            doi_link TEXT NOT NULL,
             first_author TEXT,
             publication_year INTEGER
         );
@@ -629,14 +628,13 @@ def write_database(
             assert material_id is not None
             connection.execute(
                 """
-                INSERT INTO sources (doi, title, doi_link, first_author, publication_year)
-                VALUES (?, ?, ?, ?, ?)
+                INSERT INTO sources (doi, title, first_author, publication_year)
+                VALUES (?, ?, ?, ?)
                 ON CONFLICT(doi) DO NOTHING
                 """,
                 (
                     row.source_doi,
                     row.source_title,
-                    f"https://doi.org/{row.source_doi}",
                     row.first_author,
                     row.publication_year,
                 ),

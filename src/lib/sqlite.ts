@@ -303,7 +303,6 @@ export async function fetchSampleBundle(sampleId: string): Promise<SampleBundle>
     sample_code: string;
     source_doi: string;
     source_title: string;
-    source_link: string;
     first_author: string | null;
     publication_year: number | null;
     pcm_thickness_nm: number | null;
@@ -322,7 +321,6 @@ export async function fetchSampleBundle(sampleId: string): Promise<SampleBundle>
         s.sample_code,
         s.source_doi,
         src.title AS source_title,
-        src.doi_link AS source_link,
         src.first_author,
         src.publication_year,
         s.pcm_thickness_nm,
@@ -345,13 +343,14 @@ export async function fetchSampleBundle(sampleId: string): Promise<SampleBundle>
     throw new Error(`Sample ${sampleId} was not found in the database.`);
   }
   const row = sampleRows[0];
+  const sourceDoi = String(row.source_doi);
   const sample: SampleMetadata = {
     id: String(row.id),
     material: String(row.formulation),
     sampleCode: String(row.sample_code),
-    sourceDoi: String(row.source_doi),
+    sourceDoi,
     sourceTitle: String(row.source_title),
-    sourceLink: String(row.source_link),
+    sourceLink: `https://doi.org/${sourceDoi}`,
     firstAuthor: asNullableString(row.first_author),
     publicationYear: asNullableNumber(row.publication_year),
     pcmThicknessNm: asNullableNumber(row.pcm_thickness_nm),

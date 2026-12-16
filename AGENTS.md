@@ -34,13 +34,14 @@ The production site is written to `dist/`. Node 24 is used locally; Vite 7 requi
 
 ## Current expected state
 
-- Database: **80 samples**, **163 datasets**, **233,441 optical points**, about **10.8 MiB**.
+- Database: **82 samples**, **164 datasets**, **235,604 optical points**, about **10.8 MiB**.
 - Materials with optical data: 35 formulations, from `Bi2Se3` to `SnGe7Sb2Te7Se4`; the largest groups are `Sb2S3` (17), `Ge2Sb2Te5` (10) and `Sb2Se3` (9).
 - Every metadata row is imported: ambiguous thicknesses (e.g. `100 nm and 1 µm`, `600-750 nm`) keep the original text in `samples.pcm_thickness_text` instead of being rejected.
 - Metadata-only samples are not inserted because the domain model requires each sample to have datasets.
+- Sample ids have the form `<material>_<sample_code>`, where each sample code is a number plus an optional letter (e.g. `Sb2S3_12a`, `Sb2S3_12b`). Samples with different ids are distinct even when their base numbers match; both phases are stored per id.
 - The generated database is `public/data/matlodge.sqlite`. It is gitignored and must be regenerated, not hand-edited.
 - The build report is `build/db-report.json`; it is also gitignored and is not served to the browser.
-- The database build currently succeeds and `npm run test:db` runs 11 passing tests.
+- The database build currently succeeds and `npm run test:db` runs 20 passing tests.
 
 ## Architecture
 

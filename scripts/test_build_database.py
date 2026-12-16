@@ -57,11 +57,15 @@ class MetadataParsingTests(unittest.TestCase):
         self.assertEqual(db.parse_bool("available"), 1)
         self.assertEqual(db.parse_bool("avialable"), 1)
         self.assertIsNone(db.parse_bool("not specified"))
-        self.assertEqual(db.parse_sample_id("Sb2S3_12"), ("Sb2S3", 12))
+        self.assertEqual(db.parse_sample_id("Sb2S3_12"), ("Sb2S3", "12"))
         self.assertEqual(db.parse_sample_id("Ge2.5SnSb2Te2.5Se4_1"), (
             "Ge2.5SnSb2Te2.5Se4",
-            1,
+            "1",
         ))
+        self.assertEqual(db.parse_sample_id("Sb2S3_12a"), ("Sb2S3", "12a"))
+        self.assertEqual(db.parse_sample_id("Sb2S3_12b"), ("Sb2S3", "12b"))
+        self.assertIsNone(db.parse_sample_id("Sb2S3_12ab"))
+        self.assertIsNone(db.parse_sample_id("Sb2S3_12!"))
 
 
 class CurrentDataBuildTests(unittest.TestCase):
@@ -76,6 +80,9 @@ class CurrentDataBuildTests(unittest.TestCase):
             self.assertGreater(result["points"], 0)
             # Ambiguous thicknesses must keep their rows and optical data.
             self.assertEqual(result["skippedMetadata"], [])
+            self.assertEqual(result["skippedFiles"], [])
+            self.assertEqual(result["samples"], 82)
+            self.assertEqual(result["datasets"], 164)
             self.assertGreater(len(result["thicknessTextRows"]), 0)
             thickness_text = {
                 item["sampleId"]: item["thickness"]
@@ -98,9 +105,49 @@ class CurrentDataBuildTests(unittest.TestCase):
                 source = connection.execute(
                     "SELECT first_author, publication_year FROM sources WHERE doi = '10.1002/adom.202002049'"
                 ).fetchone()
+                sample_codes = connection.execute(
+                    """
+                    SELECT id, sample_code
+                    FROM samples
+                    WHERE id IN ('Sb2S3_4a', 'Sb2S3_4b', 'Sb2S3_12a', 'Sb2S3_12b')
+                    ORDER BY id
+                    """
+                ).fetchall()
+                variants = connection.execute(
+                    """
+                    SELECT s.id, p.code
+                    FROM samples s
+                    JOIN refractive_index_datasets d ON d.sample_id = s.id
+                    JOIN phases p ON p.id = d.phase_id
+                    WHERE s.id IN ('Sb2S3_4a', 'Sb2S3_4b', 'Sb2S3_12a', 'Sb2S3_12b')
+                    ORDER BY s.id, p.code
+                    """
+                ).fetchall()
             self.assertEqual(stored, (None, "100 nm and 1 µm"))
             self.assertGreater(points[0], 0)
             self.assertEqual(source, ("Fang et al.", 2021))
+            self.assertEqual(
+                sample_codes,
+                [
+                    ("Sb2S3_12a", "12a"),
+                    ("Sb2S3_12b", "12b"),
+                    ("Sb2S3_4a", "4a"),
+                    ("Sb2S3_4b", "4b"),
+                ],
+            )
+            self.assertEqual(
+                variants,
+                [
+                    ("Sb2S3_12a", "AMORPHOUS"),
+                    ("Sb2S3_12a", "CRYSTALLINE"),
+                    ("Sb2S3_12b", "AMORPHOUS"),
+                    ("Sb2S3_12b", "CRYSTALLINE"),
+                    ("Sb2S3_4a", "AMORPHOUS"),
+                    ("Sb2S3_4a", "CRYSTALLINE"),
+                    ("Sb2S3_4b", "AMORPHOUS"),
+                    ("Sb2S3_4b", "CRYSTALLINE"),
+                ],
+            )
 
 
 class OpticalFileParsingTests(unittest.TestCase):

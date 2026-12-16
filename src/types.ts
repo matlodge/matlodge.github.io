@@ -10,7 +10,7 @@ export interface SampleSummary {
   id: string;
   materialId: number;
   material: string;
-  number: number;
+  sampleCode: string;
   sourceDoi: string;
   sourceTitle: string;
   firstAuthor: string | null;
@@ -57,7 +57,7 @@ export interface DatasetWithCurve extends DatasetSummary {
 export interface SampleMetadata {
   id: string;
   material: string;
-  number: number;
+  sampleCode: string;
   sourceDoi: string;
   sourceTitle: string;
   sourceLink: string;

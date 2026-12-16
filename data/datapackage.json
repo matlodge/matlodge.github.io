@@ -45,10 +45,10 @@
             "name": "sample_id",
             "title": "Sample identifier",
             "type": "string",
-            "description": "Identifier formed as <material>_<sample number>, for example Sb2S3_1.",
+            "description": "Identifier formed as <material>_<sample code>, where the sample code is a number plus an optional letter, for example Sb2S3_1 or Sb2S3_12a.",
             "constraints": {
               "required": true,
-              "pattern": "^[A-Za-z0-9.]+_[0-9]+$"
+              "pattern": "^[A-Za-z0-9.]+_[0-9]+[A-Za-z]?$"
             }
           },
           {

@@ -4,7 +4,7 @@ Matlodge is a database and web explorer for optical properties of phase-change m
 
 A pcm is defined by its formulation (e.g. Sb2S3). A pcm has different properties depending on its phase: amorphous or crystalline. Each phase will have a dataset with the same three columns.
 
-There can be several samples of the same material. In the database, they are numbered, and the pcm formulation and number can be combined with an underscore to form a unique id (e.g. Sb2S3_1). Each sample comes from a source, which is associated with a research paper. From a source we know the source id (a DOI), and the source title.
+There can be several samples of the same material. In the database, each sample has a sample code consisting of a number plus an optional letter (e.g. 1, 12a, 12b). The pcm formulation and sample code can be combined with an underscore to form a unique id (e.g. Sb2S3_1 or Sb2S3_12a). Samples with different codes are distinct even when their base numbers match. Each sample comes from a source, which is associated with a research paper. From a source we know the source id (a DOI), and the source title.
 
 We can have extra data from each sample:
 

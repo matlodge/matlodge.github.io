@@ -106,7 +106,7 @@ type SampleSummaryRow = {
   id: string;
   material_id: number;
   formulation: string;
-  number: number;
+  sample_code: string;
   source_doi: string;
   source_title: string;
   first_author: string | null;
@@ -125,7 +125,7 @@ const SAMPLE_SUMMARY_SELECT = `
     s.id,
     s.material_id,
     m.formulation,
-    s.number,
+    s.sample_code,
     s.source_doi,
     src.title AS source_title,
     src.first_author,
@@ -185,7 +185,7 @@ function mapSampleSummary(row: SampleSummaryRow): SampleSummary {
     id: String(row.id),
     materialId: asNumber(row.material_id),
     material: String(row.formulation),
-    number: asNumber(row.number),
+    sampleCode: String(row.sample_code),
     sourceDoi: String(row.source_doi),
     sourceTitle: String(row.source_title),
     firstAuthor: asNullableString(row.first_author),
@@ -202,7 +202,7 @@ export async function fetchSamples(materialId: number): Promise<SampleSummary[]>
   const database = await getDatabase();
   return queryRows<SampleSummaryRow>(
     database,
-    `${SAMPLE_SUMMARY_SELECT} WHERE s.material_id = ? ORDER BY s.number`,
+    `${SAMPLE_SUMMARY_SELECT} WHERE s.material_id = ? ORDER BY CAST(s.sample_code AS INTEGER), s.sample_code`,
     [materialId],
   ).map(mapSampleSummary);
 }
@@ -300,7 +300,7 @@ export async function fetchSampleBundle(sampleId: string): Promise<SampleBundle>
   const sampleRows = queryRows<{
     id: string;
     formulation: string;
-    number: number;
+    sample_code: string;
     source_doi: string;
     source_title: string;
     source_link: string;
@@ -319,7 +319,7 @@ export async function fetchSampleBundle(sampleId: string): Promise<SampleBundle>
       SELECT
         s.id,
         m.formulation,
-        s.number,
+        s.sample_code,
         s.source_doi,
         src.title AS source_title,
         src.doi_link AS source_link,
@@ -348,7 +348,7 @@ export async function fetchSampleBundle(sampleId: string): Promise<SampleBundle>
   const sample: SampleMetadata = {
     id: String(row.id),
     material: String(row.formulation),
-    number: asNumber(row.number),
+    sampleCode: String(row.sample_code),
     sourceDoi: String(row.source_doi),
     sourceTitle: String(row.source_title),
     sourceLink: String(row.source_link),

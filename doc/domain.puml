@@ -13,7 +13,7 @@ class Material {
 
 class Sample {
   /id : String
-  number : int
+  sampleCode : String
   pcmThickness : Decimal
   pcmThicknessText : String
 }
@@ -84,9 +84,10 @@ Sample *-- "cappingLayer [0..1]" CappingLayer
 ' ---- Notes -------------------------------------------------------------
 
 note right of Sample
-  number is unique within a material. id is derived
-  as formulation + "_" + number (e.g. Sb2S3_1)
-  and is unique in the database. pcmThickness is in nm.
+  sampleCode is a number plus an optional letter and is
+  unique within a material. id is derived as formulation
+  + "_" + sampleCode (e.g. Sb2S3_1 or Sb2S3_12a) and is
+  unique in the database. pcmThickness is in nm.
 end note
 
 note right of RefractiveIndexDataset

@@ -51,7 +51,9 @@ FILE_WITH_M_RE = re.compile(
 FILE_WITHOUT_M_RE = re.compile(
     r"^(?P<sample>.+)_(?P<phase>amorph|cryst|reamorph)(?:_(?P<variant>\d+))?$"
 )
-SAMPLE_ID_RE = re.compile(r"^(?P<material>.+)_(?P<number>\d+)$")
+SAMPLE_ID_RE = re.compile(
+    r"^(?P<material>.+)_(?P<sample_code>\d+[A-Za-z]?)$"
+)
 
 
 @dataclass
@@ -71,7 +73,7 @@ class Dataset:
 class MetadataRow:
     sample_id: str
     material: str
-    number: int
+    sample_code: str
     source_doi: str
     source_title: str
     extraction_method: str
@@ -106,11 +108,11 @@ def optional(value: str | None) -> str | None:
     return None if value.lower() in NULL_MARKERS else value
 
 
-def parse_sample_id(sample_id: str) -> tuple[str, int] | None:
+def parse_sample_id(sample_id: str) -> tuple[str, str] | None:
     match = SAMPLE_ID_RE.fullmatch(sample_id)
     if not match:
         return None
-    return match.group("material"), int(match.group("number"))
+    return match.group("material"), match.group("sample_code")
 
 
 def parse_thickness(value: str) -> tuple[float | None, str | None]:
@@ -315,7 +317,7 @@ def load_metadata(
             rows[sample_id] = MetadataRow(
                 sample_id=sample_id,
                 material=material,
-                number=parsed_id[1],
+                sample_code=parsed_id[1],
                 source_doi=source_doi,
                 source_title=source_titles[source_doi],
                 extraction_method=extraction_method,
@@ -484,13 +486,13 @@ def create_schema(connection: sqlite3.Connection) -> None:
         CREATE TABLE samples (
             id TEXT PRIMARY KEY,
             material_id INTEGER NOT NULL REFERENCES materials(id),
-            number INTEGER NOT NULL,
+            sample_code TEXT NOT NULL,
             source_doi TEXT NOT NULL REFERENCES sources(doi),
             pcm_thickness_nm REAL,
             pcm_thickness_text TEXT,
             notes TEXT,
             deposition_method_id INTEGER REFERENCES deposition_methods(id),
-            UNIQUE (material_id, number)
+            UNIQUE (material_id, sample_code)
         );
 
         CREATE TABLE capping_layers (
@@ -529,7 +531,7 @@ def create_schema(connection: sqlite3.Connection) -> None:
             value TEXT NOT NULL
         );
 
-        CREATE INDEX idx_samples_material ON samples(material_id, number);
+        CREATE INDEX idx_samples_material ON samples(material_id, sample_code);
         CREATE INDEX idx_datasets_sample ON refractive_index_datasets(sample_id, phase_id);
         CREATE INDEX idx_points_dataset ON optical_data_points(dataset_id, lambda_nm);
         """
@@ -642,14 +644,15 @@ def write_database(
             connection.execute(
                 """
                 INSERT INTO samples (
-                    id, material_id, number, source_doi, pcm_thickness_nm,
-                    pcm_thickness_text, notes, deposition_method_id
+                    id, material_id, sample_code, source_doi,
+                    pcm_thickness_nm, pcm_thickness_text, notes,
+                    deposition_method_id
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     sample_id,
                     material_id,
-                    row.number,
+                    row.sample_code,
                     row.source_doi,
                     row.thickness_nm,
                     row.thickness_text,

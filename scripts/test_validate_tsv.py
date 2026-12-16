@@ -2,15 +2,18 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from validate_tsv import main, validate_tsv
+from validate_tsv import main, validate_tsv, validate_tsv_text
 
 
 class ValidateTsvTests(unittest.TestCase):
     def validate_content(self, content: str) -> list[str]:
+        return validate_tsv_text(content)
+
+    def test_validate_path(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "data.txt"
-            path.write_text(content, encoding="utf-8")
-            return validate_tsv(path)
+            path.write_text("400\t2.5\t0.1\n", encoding="utf-8")
+            self.assertEqual(validate_tsv(path), [])
 
     def test_valid_without_header(self):
         self.assertEqual(self.validate_content("400\t2.5\t0.1\n410\t2.6\t0.2\n"), [])

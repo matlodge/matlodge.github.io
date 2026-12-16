@@ -20,16 +20,8 @@ EXPECTED_COLUMNS = ("lambda", "n", "k")
 NUMBER_RE = re.compile(r"^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$")
 
 
-def validate_tsv(path: Path | str) -> list[str]:
-    """Return a list of validation errors; an empty list means the file is valid."""
-    path = Path(path)
-    try:
-        text = path.read_text(encoding="utf-8-sig")
-    except OSError as error:
-        return [f"cannot read file: {error}"]
-    except UnicodeDecodeError as error:
-        return [f"cannot decode file as UTF-8: {error}"]
-
+def validate_tsv_text(text: str) -> list[str]:
+    """Validate TSV content already loaded as text."""
     errors: list[str] = []
     data_rows = 0
 
@@ -86,6 +78,22 @@ def validate_tsv(path: Path | str) -> list[str]:
     if data_rows == 0:
         errors.append("file contains no data rows")
     return errors
+
+
+def validate_tsv(path: Path | str) -> list[str]:
+    """Return a list of validation errors; an empty list means the input is valid.
+
+    Pass either a file or string path
+    """
+    path = Path(path)
+    try:
+        content = path.read_text(encoding="utf-8-sig")
+    except OSError as error:
+        return [f"cannot read file: {error}"]
+    except UnicodeDecodeError as error:
+        return [f"cannot decode file as UTF-8: {error}"]
+
+    return validate_tsv_text(content)
 
 
 def main(argv: Iterable[str] | None = None) -> int:

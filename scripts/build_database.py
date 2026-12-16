@@ -21,6 +21,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
 
+from validate_tsv import validate_tsv
+
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DATA_DIR = ROOT / "data"
 DEFAULT_OUTPUT = ROOT / "public" / "data" / "matlodge.sqlite"
@@ -337,6 +339,14 @@ def parse_optical_file(path: Path) -> tuple[Dataset | None, list[str], dict]:
         match = FILE_WITHOUT_M_RE.fullmatch(path.stem)
     if match is None:
         return None, [f"unrecognised optical filename: {path.name}"], {}
+
+    validation_errors = validate_tsv(path)
+    if validation_errors:
+        return (
+            None,
+            [f"{path.name}: {error}" for error in validation_errors],
+            {"file": path.name, "validationErrors": validation_errors},
+        )
 
     sample_id = match.group("sample")
     phase_code = match.group("phase")

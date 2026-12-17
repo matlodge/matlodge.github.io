@@ -1,5 +1,7 @@
+import io
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from validate_tsv import main, validate_tsv, validate_tsv_text
@@ -54,9 +56,26 @@ class ValidateTsvTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "data.txt"
             path.write_text("400\t2.5\t0.1\n", encoding="utf-8")
-            self.assertEqual(main([str(path)]), 0)
+            stdout = io.StringIO()
+            stderr = io.StringIO()
+            with redirect_stdout(stdout), redirect_stderr(stderr):
+                self.assertEqual(main([str(path)]), 0)
+            self.assertEqual(stdout.getvalue(), f"{path}: valid\n")
+            self.assertEqual(stderr.getvalue(), "")
+
             path.write_text("400\t2.5\n", encoding="utf-8")
-            self.assertEqual(main([str(path)]), 1)
+            stdout = io.StringIO()
+            stderr = io.StringIO()
+            with redirect_stdout(stdout), redirect_stderr(stderr):
+                self.assertEqual(main([str(path)]), 1)
+            self.assertEqual(stdout.getvalue(), "")
+            self.assertIn(
+                f"{path}: line 1: expected 3 tab-separated columns, found 2\n",
+                stderr.getvalue(),
+            )
+            self.assertIn(
+                f"{path}: file contains no data rows\n", stderr.getvalue()
+            )
 
 
 if __name__ == "__main__":

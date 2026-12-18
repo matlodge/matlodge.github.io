@@ -5,6 +5,7 @@ from pathlib import Path
 
 import build_database as db
 
+N_SAMPLES = 83
 
 class MetadataParsingTests(unittest.TestCase):
     def test_single_nm_thickness(self):
@@ -81,8 +82,8 @@ class CurrentDataBuildTests(unittest.TestCase):
             # Ambiguous thicknesses must keep their rows and optical data.
             self.assertEqual(result["skippedMetadata"], [])
             self.assertEqual(result["skippedFiles"], [])
-            self.assertEqual(result["samples"], 82)
-            self.assertEqual(result["datasets"], 164)
+            self.assertEqual(result["samples"], N_SAMPLES)
+            self.assertEqual(result["datasets"], N_SAMPLES * 2)
             self.assertGreater(len(result["thicknessTextRows"]), 0)
             thickness_text = {
                 item["sampleId"]: item["thickness"]

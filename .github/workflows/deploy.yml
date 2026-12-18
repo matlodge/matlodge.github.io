@@ -36,7 +36,7 @@ jobs:
         run: npm ci
 
       - name: Validate database build
-        run: npm run test:db
+        run: npm run test
 
       - name: Build site
         run: npm run build

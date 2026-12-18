@@ -10,7 +10,7 @@
     "prebuild": "npm run db:build",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test:db": "python3 -m unittest discover -s scripts -p 'test_*.py'"
+    "test": "python3 -m unittest discover -s scripts -p 'test_*.py'"
   },
   "dependencies": {
     "plotly.js-dist-min": "^3.1.0",

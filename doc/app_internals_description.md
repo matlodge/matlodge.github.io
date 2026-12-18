@@ -133,7 +133,7 @@ The database builder is tested by [scripts/test_build_database.py](../scripts/te
 
 The GitHub Pages deployment workflow is [.github/workflows/deploy.yml](../.github/workflows/deploy.yml). It builds the database, runs the tests, builds the frontend and publishes `dist/` to the organization site `matlodge/matlodge.github.io` at `https://matlodge.github.io/`.
 
-The documentation-map check in [scripts/test_docs.py](../scripts/test_docs.py) runs with `npm run test:db` and verifies that every TypeScript source file is listed in the [AGENTS.md repository map](../AGENTS.md#repository-map).
+The documentation-map check in [scripts/test_docs.py](../scripts/test_docs.py) runs with `npm run test` and verifies that every TypeScript source file is listed in the [AGENTS.md repository map](../AGENTS.md#repository-map).
 
 ## Suggested reading order
 

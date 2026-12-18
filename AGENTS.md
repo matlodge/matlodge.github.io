@@ -25,7 +25,7 @@ Useful commands:
 ```bash
 npm run db:build      # data/ -> public/data/matlodge.sqlite
 npm run dev           # Vite development server
-npm run test:db       # Python parser, import and docs tests
+npm run test          # Python parser, import and docs tests
 npm run build         # TypeScript check + Vite production build
 npm run preview       # Preview dist/
 ```
@@ -41,7 +41,7 @@ The production site is written to `dist/`. Node 24 is used locally; Vite 7 requi
 - Sample ids have the form `<material>_<sample_code>`, where each sample code is a number plus an optional letter (e.g. `Sb2S3_12a`, `Sb2S3_12b`). Samples with different ids are distinct even when their base numbers match; both phases are stored per id.
 - The generated database is `public/data/matlodge.sqlite`. It is gitignored and must be regenerated, not hand-edited.
 - The build report is `build/db-report.json`; it is also gitignored and is not served to the browser.
-- The database build currently succeeds and `npm run test:db` runs 20 passing tests.
+- The database build currently succeeds and `npm run test` runs 20 passing tests.
 
 ## Architecture
 
@@ -184,11 +184,11 @@ The schema is defined in [scripts/build_database.py](scripts/build_database.py) 
 Run before finishing a change:
 
 ```bash
-npm run test:db
+npm run test
 npm run build
 ```
 
-`npm run test:db` also runs [scripts/test_docs.py](scripts/test_docs.py), which checks that every `src/**/*.ts(x)` file appears in the repository map above.
+`npm run test` also runs [scripts/test_docs.py](scripts/test_docs.py), which checks that every `src/**/*.ts(x)` file appears in the repository map above.
 
 The UI has been smoke-tested with headless Chromium at desktop and mobile sizes, including adding/removing samples and checking for horizontal overflow. There is currently no committed React unit, component or Playwright E2E test suite; do not assume those commands exist. If you add one, add the corresponding dependency, configuration, npm script and CI step.
 

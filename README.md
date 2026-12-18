@@ -74,7 +74,7 @@ Every metadata row is imported. A thickness that is a single value in nm is stor
 Run the database checks with:
 
 ```bash
-npm run test:db
+npm run test
 ```
 
 ## Database schema

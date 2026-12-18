@@ -69,7 +69,7 @@ It writes:
 - `public/data/matlodge.sqlite` — the runtime database;
 - `build/db-report.json` — import counts, skipped rows, warnings and parsed-file statistics.
 
-Every metadata row is imported. A thickness that is a single value in nm is stored numerically; ambiguous values (`100 nm and 1 µm`, `600-750 nm`, atomic-layer films) keep their original text in `pcm_thickness_text` / `capping_layers.thickness_text`, so neither the sample nor its optical data is lost. Current import counts are kept in the [current expected state in AGENTS.md](AGENTS.md#current-expected-state). Missing optional values are stored as `NULL`.
+Every metadata row is imported. A thickness that is a single value in nm is stored numerically; ambiguous values (`100 nm and 1 µm`, `600-750 nm`, atomic-layer films) keep their original text in `pcm_thickness_text` / `capping_layers.thickness_text`, so neither the sample nor its optical data is lost. The expected number of valid samples and datasets is defined by `N_SAMPLES` in [scripts/test_build_database.py](scripts/test_build_database.py). Missing optional values are stored as `NULL`.
 
 Run the database checks with:
 

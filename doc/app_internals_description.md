@@ -4,7 +4,7 @@ This document describes how the Matlodge web explorer is built and how its files
 
 ## Architecture at a glance
 
-Matlodge is a static single-page application. The browser loads HTML, JavaScript, CSS and a SQLite database from the same static site; there is no application backend and no HTTP API. React renders the interface, and SQLite-WASM (the `sql.js` library) reads the database inside the browser. Vite compiles the source and copies the deployable files into `dist/`. User-facing build instructions are in [README.md](../README.md). Operational rules, commands, current data counts and verification steps live in [AGENTS.md](../AGENTS.md); this document explains how the code fits together.
+Matlodge is a static single-page application. The browser loads HTML, JavaScript, CSS and a SQLite database from the same static site; there is no application backend and no HTTP API. React renders the interface, and SQLite-WASM (the `sql.js` library) reads the database inside the browser. Vite compiles the source and copies the deployable files into `dist/`. User-facing build instructions are in [README.md](../README.md). Operational rules, commands and verification steps live in [AGENTS.md](../AGENTS.md), while the expected number of samples and datasets is defined by `N_SAMPLES` in [scripts/test_build_database.py](../scripts/test_build_database.py); this document explains how the code fits together.
 
 The HTML entry point is [index.html](../index.html), which contains only a `<div id="root">` element. The browser bundle is created from [src/main.tsx](../src/main.tsx).
 
@@ -121,7 +121,7 @@ App
 
 The database is generated from the raw files by [scripts/build_database.py](../scripts/build_database.py). It reads [data/pcms.csv](../data/pcms.csv) and the TSV files under [data/](../data/), applies the import policy, and writes `public/data/matlodge.sqlite` plus `build/db-report.json`.
 
-The schema follows [doc/domain.puml](domain.puml) and contains tables for materials, sources, samples, capping layers, refractive-index datasets, optical data points, phases, extraction methods, measurement methods, fitting models, deposition methods and build information. The import policy, thickness handling and current sample, dataset and data-point counts are maintained in [AGENTS.md](../AGENTS.md); this document covers how the builder fits into the architecture.
+The schema follows [doc/domain.puml](domain.puml) and contains tables for materials, sources, samples, capping layers, refractive-index datasets, optical data points, phases, extraction methods, measurement methods, fitting models, deposition methods and build information. The import policy and thickness handling are maintained in [AGENTS.md](../AGENTS.md), and the expected sample and dataset counts are defined by `N_SAMPLES` in [scripts/test_build_database.py](../scripts/test_build_database.py); this document covers how the builder fits into the architecture.
 
 The database builder is tested by [scripts/test_build_database.py](../scripts/test_build_database.py). It is not part of the browser bundle; it runs in development, CI or the static-host build step.
 

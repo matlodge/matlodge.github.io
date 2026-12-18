@@ -14,7 +14,6 @@ User-facing documentation is [README.md](README.md); the narrative code walkthro
 
 ```bash
 npm install
-npm run db:build
 npm run dev
 ```
 
@@ -30,18 +29,17 @@ npm run build         # TypeScript check + Vite production build
 npm run preview       # Preview dist/
 ```
 
-The production site is written to `dist/`. Node 24 is used locally; Vite 7 requires Node 20.19+ or 22.12+. The data builder uses Python 3.12 and only the standard library.
+The production site is written to `dist/`. Vite 7 requires Node 20.19+ or 22.12+. The data builder uses Python 3.12+ and only the standard library.
 
 ## Current expected state
 
-- Database: **82 samples**, **164 datasets**, **235,604 optical points**, about **10.8 MiB**.
-- Materials with optical data: 35 formulations, from `Bi2Se3` to `SnGe7Sb2Te7Se4`; the largest groups are `Sb2S3` (17), `Ge2Sb2Te5` (10) and `Sb2Se3` (9).
+- The expected number of valid samples is defined by `N_SAMPLES` in [scripts/test_build_database.py](scripts/test_build_database.py); the test expects two datasets per sample. Build-time optical point counts, file size and import totals are recorded in `build/db-report.json`.
 - Every metadata row is imported: ambiguous thicknesses (e.g. `100 nm and 1 µm`, `600-750 nm`) keep the original text in `samples.pcm_thickness_text` instead of being rejected.
 - Metadata-only samples are not inserted because the domain model requires each sample to have datasets.
 - Sample ids have the form `<material>_<sample_code>`, where each sample code is a number plus an optional letter (e.g. `Sb2S3_12a`, `Sb2S3_12b`). Samples with different ids are distinct even when their base numbers match; both phases are stored per id.
 - The generated database is `public/data/matlodge.sqlite`. It is gitignored and must be regenerated, not hand-edited.
 - The build report is `build/db-report.json`; it is also gitignored and is not served to the browser.
-- The database build currently succeeds and `npm run test` runs 20 passing tests.
+- The database build currently succeeds and `npm run test` has 100% passing tests.
 
 ## Architecture
 
@@ -147,17 +145,16 @@ The builder reads [data/pcms.csv](data/pcms.csv) and all `data/*.txt` files. The
 
 Important current input quirks:
 
-- Some files have a `lambda	 n	 k` header; most do not.
+- `.txt` files do not have a header line. Validation throws an error if they do.
 - Some files have a trailing fourth empty column.
-- Some files have blank lines and one contains `NaN` values.
-- Filenames include `_m_amorph`, `_m_cryst`, `_m_cryst_1`, `_m_cryst_2`, `_m_reamorph`, and the non-`_m` variant `RuSbTe_1_cryst.txt`.
+- Filenames include the `_m_amorph.txt`, `_m_cryst.txt` suffix, depending on whether they represent the amorphous or the crystaline phase data.
 - The parser ignores trailing empty columns, drops invalid rows, sorts by lambda, and deduplicates wavelengths.
 
 Thickness policy:
 
 - A single numeric thickness in nm is stored numerically in `samples.pcm_thickness_nm`.
 - Missing thickness becomes `NULL`.
-- Anything else (two values, a range, µm, non-nm units) is kept verbatim in `samples.pcm_thickness_text` and the row is still imported together with its optical datasets. Current examples: `Sb2S3_2` → `100 nm and 1 µm`; five Ge–Sn–Sb–Te–Se samples → `600-750 nm`.
+- Anything else (two values, a range, µm, non-nm units) is kept verbatim in `samples.pcm_thickness_text` and the row is still imported together with its optical datasets. Current examples: `Sb2S3_2` → `100 nm and 1 µm`; Ge–Sn–Sb–Te–Se samples → `600-750 nm`.
 - The report lists these rows in `thicknessTextRows` and in `warnings`, so nothing is dropped silently.
 - `source_model_has_parameters` accepts `available` and the existing typo `avialable` as true.
 - `capping_layer = none` produces no capping-layer row.
@@ -176,7 +173,7 @@ The schema is defined in [scripts/build_database.py](scripts/build_database.py) 
 - **Change delta sign or interpolation**: [src/lib/delta.ts](src/lib/delta.ts); keep axis labels and tooltip text consistent.
 - **Change metadata cards**: [src/components/SampleDetails.tsx](src/components/SampleDetails.tsx).
 - **Change visual layout**: [src/styles.css](src/styles.css).
-- **Change import rules, schema or sample counts**: [scripts/build_database.py](scripts/build_database.py), then update the tests and the current-state figures in this file. Update [README.md](README.md) and [doc/app_internals_description.md](doc/app_internals_description.md) only when user-facing behavior or the architecture changes.
+- **Change import rules, schema or the expected sample count**: [scripts/build_database.py](scripts/build_database.py), then update the tests, including `N_SAMPLES` in [scripts/test_build_database.py](scripts/test_build_database.py). Update [README.md](README.md) and [doc/app_internals_description.md](doc/app_internals_description.md) only when user-facing behavior or the architecture changes.
 - **Change deployment**: [vite.config.ts](vite.config.ts) and [.github/workflows/deploy.yml](.github/workflows/deploy.yml).
 
 ## Verification

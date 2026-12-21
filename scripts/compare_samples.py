@@ -62,10 +62,13 @@ def _plot_panel(
     title: str,
     digitized: tuple[np.ndarray, np.ndarray],
     real: tuple[np.ndarray, np.ndarray],
-) -> None:
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     digitized_x, digitized_y = digitized
     real_x, real_y = real
     grid, delta = common_delta(digitized, real)
+    real_on_grid = (
+        np.interp(grid, real_x, real_y) if grid.size > 0 else np.array([])
+    )
 
     ax.plot(real_x, real_y, label="Real", color="#1f77b4")
     ax.plot(digitized_x, digitized_y, label="Digitized", color="#d62728")
@@ -73,10 +76,22 @@ def _plot_panel(
         ax.plot(grid, delta, label="Delta (digitized - real)", color="#2ca02c")
     else:
         ax.plot([], [], label="Delta (digitized - real)", color="#2ca02c")
+
+    ax.axhline(0, color="black", linewidth=0.8, zorder=1)
+    y_low, y_high = ax.get_ylim()
+    y_span = y_high - y_low
+    if y_span <= 0:
+        y_span = max(abs(y_high), 1.0)
+    ax.set_ylim(bottom=min(y_low, -0.05 * y_span))
+
     ax.set_title(title)
     ax.set_xlabel("Wavelength (nm)")
     ax.grid(True, alpha=0.3)
+    ax.tick_params(
+        axis="both", which="major", labelsize=14, length=6, width=1.2
+    )
     ax.legend(fontsize="small")
+    return grid, delta, real_on_grid
 
 
 def compare_samples(
@@ -122,7 +137,26 @@ def compare_samples(
         ),
     ]
     for ax, title, digitized, real in panels:
-        _plot_panel(ax, title, digitized, real)
+        grid, delta, real_on_grid = _plot_panel(ax, title, digitized, real)
+        if delta.size == 0:
+            print(f"{title}: no overlapping wavelength range; delta unavailable")
+            continue
+        absolute_delta = np.abs(delta)
+        mean_abs = absolute_delta.mean()
+        max_abs = absolute_delta.max()
+        scale = float(np.mean(np.abs(real_on_grid)))
+        if scale > 0:
+            percentage_note = (
+                f" (relative to mean |real|: mean {mean_abs / scale * 100:.4g}%, "
+                f"max {max_abs / scale * 100:.4g}%)"
+            )
+        else:
+            percentage_note = " (percentages unavailable: mean |real| is 0)"
+        print(
+            f"{title}: delta range [{delta.min():.6g}, {delta.max():.6g}], "
+            f"mean |delta| = {mean_abs:.6g}, "
+            f"max |delta| = {max_abs:.6g}{percentage_note}"
+        )
 
     if save_path is not None:
         save_path = Path(save_path)

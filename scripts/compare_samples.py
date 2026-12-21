@@ -94,16 +94,27 @@ def _plot_panel(
     return grid, delta, real_on_grid
 
 
+def _sample_id_from_path(path: Path | str) -> str:
+    name = Path(path).name
+    for suffix in ("_m_amorph.txt", "_m_cryst.txt"):
+        if name.endswith(suffix):
+            return name[: -len(suffix)]
+    return Path(path).stem
+
+
 def compare_samples(
     digitized_amorph: Path | str,
     digitized_cryst: Path | str,
     real_amorph: Path | str,
     real_cryst: Path | str,
     *,
+    title: str | None = None,
     show: bool = True,
     save_path: Path | str | None = None,
 ) -> tuple[Figure, list[list[Axes]]]:
     """Create a 2x2 comparison of digitized and real n/k data for both phases."""
+    if title is None:
+        title = _sample_id_from_path(real_amorph)
     dig_am_x, dig_am_n, dig_am_k = load_optical_tsv(digitized_amorph)
     dig_cr_x, dig_cr_n, dig_cr_k = load_optical_tsv(digitized_cryst)
     real_am_x, real_am_n, real_am_k = load_optical_tsv(real_amorph)
@@ -136,10 +147,15 @@ def compare_samples(
             (real_cr_x, real_cr_k),
         ),
     ]
-    for ax, title, digitized, real in panels:
-        grid, delta, real_on_grid = _plot_panel(ax, title, digitized, real)
+    for ax, panel_title, digitized, real in panels:
+        grid, delta, real_on_grid = _plot_panel(
+            ax, panel_title, digitized, real
+        )
         if delta.size == 0:
-            print(f"{title}: no overlapping wavelength range; delta unavailable")
+            print(
+                f"{panel_title}: no overlapping wavelength range; "
+                "delta unavailable"
+            )
             continue
         absolute_delta = np.abs(delta)
         mean_abs = absolute_delta.mean()
@@ -153,10 +169,12 @@ def compare_samples(
         else:
             percentage_note = " (percentages unavailable: mean |real| is 0)"
         print(
-            f"{title}: delta range [{delta.min():.6g}, {delta.max():.6g}], "
+            f"{panel_title}: delta range [{delta.min():.6g}, {delta.max():.6g}], "
             f"mean |delta| = {mean_abs:.6g}, "
             f"max |delta| = {max_abs:.6g}{percentage_note}"
         )
+
+    fig.suptitle(title)
 
     if save_path is not None:
         save_path = Path(save_path)

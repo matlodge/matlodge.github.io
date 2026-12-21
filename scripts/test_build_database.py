@@ -5,7 +5,7 @@ from pathlib import Path
 
 import build_database as db
 
-N_SAMPLES = 84
+N_SAMPLES = 85
 
 class MetadataParsingTests(unittest.TestCase):
     def test_single_nm_thickness(self):

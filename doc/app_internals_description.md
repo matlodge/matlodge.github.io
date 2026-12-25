@@ -72,7 +72,7 @@ App
 
 [src/components/PlotPanel.tsx](../src/components/PlotPanel.tsx) is the React wrapper around Plotly. Each card is a `.plot-card` with an HTML header (title `h3` plus an optional crystalline/amorphous line key) above the Plotly div, so charts cannot cover the key. It creates the Plotly layout, calls `Plotly.react` when traces or layout change, listens for `plotly_relayout` to keep x-axis ranges synchronized, handles resize events, and purges the chart on unmount. This is the main interoperability layer between React and a non-React DOM library.
 
-[src/components/SampleDetails.tsx](../src/components/SampleDetails.tsx) renders the metadata cards for selected samples: source title, DOI link, extraction method, measurement method, fitting model, fitting-parameter availability, deposition method, thickness and capping layer. It also lists additional datasets that exist for a sample but are not plotted as the canonical phase pair, and hosts the **Download data** button and [DownloadDialog](../src/components/DownloadDialog.tsx).
+[src/components/SampleDetails.tsx](../src/components/SampleDetails.tsx) renders the metadata cards for selected samples: source title, DOI link, extraction method, measurement method, fitting model, fitting-parameter availability, deposition method, thickness and capping layer. It also hosts the **Download data** button and [DownloadDialog](../src/components/DownloadDialog.tsx).
 
 ### Data access and derived calculations
 
@@ -108,7 +108,7 @@ App
 4. If the URL carries `s01`, `s02`, … parameters, [App](../src/App.tsx) parses them with [src/lib/share.ts](../src/lib/share.ts), looks the samples up with `fetchSampleSummaries`, loads their bundles and restores the selection. The material dropdown is set to `s01`'s material and, once that material's sample list is loaded, the sample dropdown is set to `s01` (falling back to the first sample if it could not be restored).
 5. The material dropdown is populated from the database.
 6. When a material is selected, [App](../src/App.tsx) calls `fetchSamples` and fills the sample dropdown.
-7. Clicking Add calls `fetchSampleBundle`, which queries the sample metadata, its datasets, and the optical points for the canonical amorphous and crystalline datasets.
+7. Clicking Add calls `fetchSampleBundle`, which queries the sample metadata, its datasets, and the optical points for the amorphous and crystalline datasets.
 8. `fetchSampleBundle` uses [src/lib/delta.ts](../src/lib/delta.ts) to compute the delta curves and returns a `SampleBundle`.
 9. [App](../src/App.tsx) appends the bundle to the selected array with a colour from [src/lib/colors.ts](../src/lib/colors.ts).
 10. React re-renders. [SelectedSamples](../src/components/SelectedSamples.tsx) renders the chips, [OpticalPlotGrid](../src/components/OpticalPlotGrid.tsx) rebuilds traces and [SampleDetails](../src/components/SampleDetails.tsx) renders the metadata cards.
@@ -121,7 +121,7 @@ App
 
 The database is generated from the raw files by [scripts/build_database.py](../scripts/build_database.py). It reads [data/pcms.csv](../data/pcms.csv) and the TSV files under [data/](../data/), applies the import policy, and writes `public/data/matlodge.sqlite` plus `build/db-report.json`.
 
-The schema follows [doc/domain.puml](domain.puml) and contains tables for materials, sources, samples, capping layers, refractive-index datasets, optical data points, phases, extraction methods, measurement methods, fitting models, deposition methods and build information. The import policy and thickness handling are maintained in [AGENTS.md](../AGENTS.md), and the expected sample and dataset counts are defined by `N_SAMPLES` in [scripts/test_build_database.py](../scripts/test_build_database.py); this document covers how the builder fits into the architecture.
+The schema follows [doc/domain.puml](domain.puml) and contains the tables `material`, `source`, `sample`, `capping_layer`, `refractive_index_dataset`, `optical_data_point`, `phase`, `extraction_method`, `measurement_method`, `fitting_model`, `deposition_method` and `build_info`. The import policy and thickness handling are maintained in [AGENTS.md](../AGENTS.md), and the expected sample and dataset counts are defined by `N_SAMPLES` in [scripts/test_build_database.py](../scripts/test_build_database.py); this document covers how the builder fits into the architecture.
 
 The database builder is tested by [scripts/test_build_database.py](../scripts/test_build_database.py). It is not part of the browser bundle; it runs in development, CI or the static-host build step.
 

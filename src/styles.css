@@ -1123,15 +1123,6 @@ a.source-line-title:focus-visible {
   text-align: right;
 }
 
-.alternate-note {
-  margin: 13px 0 0;
-  padding-top: 11px;
-  border-top: 1px dashed var(--line);
-  color: var(--muted);
-  font-size: 0.7rem;
-  line-height: 1.45;
-}
-
 .sample-notes {
   margin: 13px 0 0;
   padding-top: 11px;

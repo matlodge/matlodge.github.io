@@ -10,7 +10,6 @@ export interface SampleSummary {
   id: string;
   materialId: number;
   material: string;
-  sampleCode: string;
   sourceDoi: string;
   sourceTitle: string;
   firstAuthor: string | null;
@@ -30,12 +29,7 @@ export interface WavelengthRange {
 export interface DatasetSummary {
   id: number;
   phase: Phase;
-  variant: string;
   sourceFile: string;
-  extractionMethod: string;
-  measurementMethod: string | null;
-  fittingModel: string | null;
-  hasFittingParameters: boolean | null;
 }
 
 export interface Curve {
@@ -57,19 +51,20 @@ export interface DatasetWithCurve extends DatasetSummary {
 export interface SampleMetadata {
   id: string;
   material: string;
-  sampleCode: string;
   sourceDoi: string;
   sourceTitle: string;
   sourceLink: string;
   firstAuthor: string | null;
   publicationYear: number | null;
-  pcmThicknessNm: number | null;
-  pcmThicknessText: string | null;
+  extractionMethod: string;
+  measurementMethod: string | null;
+  fittingModel: string | null;
+  hasFittingParameters: boolean | null;
+  pcmThickness: string | null;
   notes: string | null;
   depositionMethod: string | null;
   cappingMaterial: string | null;
-  cappingThicknessNm: number | null;
-  cappingThicknessText: string | null;
+  cappingThickness: string | null;
 }
 
 export interface SampleBundle {
@@ -78,7 +73,6 @@ export interface SampleBundle {
   amorphous: DatasetWithCurve | null;
   crystalline: DatasetWithCurve | null;
   delta: DeltaCurve | null;
-  alternates: DatasetSummary[];
 }
 
 export interface CatalogSummary {

@@ -1,6 +1,5 @@
 import type {
   Curve,
-  DatasetSummary,
   DatasetWithCurve,
   SelectedSample,
 } from "../types";
@@ -32,29 +31,13 @@ function textOrFallback(value: string | null | undefined): string {
   return value && value.trim() ? value : "Not reported";
 }
 
-function thicknessLabel(value: number | null, text: string | null): string {
-  if (value !== null) return `${value} nm`;
-  return text ?? "Not reported";
-}
-
 function cappingLayerLabel(sample: SelectedSample["bundle"]["sample"]): string {
   if (!sample.cappingMaterial) return "None / not reported";
-  if (sample.cappingThicknessNm !== null) {
-    return `${sample.cappingThicknessNm} nm ${sample.cappingMaterial}`;
-  }
-  const text = sample.cappingThicknessText;
-  if (!text) return sample.cappingMaterial;
-  return text.toLowerCase().includes(sample.cappingMaterial.toLowerCase())
-    ? text
-    : `${text} ${sample.cappingMaterial}`;
-}
-
-function phaseLabel(dataset: DatasetSummary): string {
-  return dataset.phase === "AMORPHOUS" ? "amorphous" : "crystalline";
-}
-
-function variantLabel(dataset: DatasetSummary): string {
-  return dataset.variant === "base" ? "" : ` (${dataset.variant})`;
+  const thickness = sample.cappingThickness;
+  if (!thickness) return sample.cappingMaterial;
+  return thickness.toLowerCase().includes(sample.cappingMaterial.toLowerCase())
+    ? thickness
+    : `${thickness} ${sample.cappingMaterial}`;
 }
 
 function safeFilePart(value: string): string {
@@ -178,10 +161,7 @@ function buildReadme(
 
     lines.push(
       `- **Deposition method:** ${textOrFallback(metadata.depositionMethod)}`,
-      `- **PCM thickness:** ${thicknessLabel(
-        metadata.pcmThicknessNm,
-        metadata.pcmThicknessText,
-      )}`,
+      `- **PCM thickness:** ${textOrFallback(metadata.pcmThickness)}`,
       `- **Capping layer:** ${cappingLayerLabel(metadata)}`,
     );
 
@@ -195,16 +175,6 @@ function buildReadme(
 
     const missingPhase = missingPhaseNote(sample);
     if (missingPhase) lines.push("", missingPhase);
-
-    if (sample.bundle.alternates.length > 0) {
-      const alternates = sample.bundle.alternates
-        .map((dataset) => `${phaseLabel(dataset)}${variantLabel(dataset)}`)
-        .join(", ");
-      lines.push(
-        "",
-        `Additional datasets available in Matlodge but not included in this archive: ${alternates}.`,
-      );
-    }
 
     lines.push("");
   }

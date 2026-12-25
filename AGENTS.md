@@ -34,9 +34,9 @@ The production site is written to `dist/`. Vite 7 requires Node 20.19+ or 22.12+
 ## Current expected state
 
 - The expected number of valid samples is defined by `N_SAMPLES` in [scripts/test_build_database.py](scripts/test_build_database.py); the test expects two datasets per sample. Build-time optical point counts, file size and import totals are recorded in `build/db-report.json`.
-- Every metadata row is imported: ambiguous thicknesses (e.g. `100 nm and 1 µm`, `600-750 nm`) keep the original text in `samples.pcm_thickness_text` instead of being rejected.
+- Every metadata row is imported: thicknesses (e.g. `100 nm`, `100 nm and 1 µm`, `600-750 nm`) are stored verbatim as text in `sample.pcm_thickness` instead of being rejected.
 - Metadata-only samples are not inserted because the domain model requires each sample to have datasets.
-- Sample ids have the form `<material>_<sample_code>`, where each sample code is a number plus an optional letter (e.g. `Sb2S3_12a`, `Sb2S3_12b`). Samples with different ids are distinct even when their base numbers match; both phases are stored per id.
+- Sample ids have the form `<material>_<code>`, where the code is a number plus an optional letter (e.g. `Sb2S3_12a`, `Sb2S3_12b`). Samples with different ids are distinct even when their base numbers match; both phases are stored per id.
 - The generated database is `public/data/matlodge.sqlite`. It is gitignored and must be regenerated, not hand-edited.
 - The build report is `build/db-report.json`; it is also gitignored and is not served to the browser.
 - The database build currently succeeds and `npm run test` has 100% passing tests.
@@ -133,11 +133,11 @@ Key architectural rules:
 - The source line under the selector shows the publication title followed by the
   first author and year (`Title · Fang et al. (2021)`); the details cards repeat
   the same citation after their title. Both come from the `first_author` and
-  `publication_year` CSV columns, stored per DOI in the `sources` table.
+  `publication_year` CSV columns, stored per DOI in the `source` table.
 - The footer carries the funding acknowledgment: "Proyecto PID2025-169188NA-I00
   financiado por" followed by `public/miciu-aei.jpg` (a downscaled derivative of
   the original MICIU/AEI logo; do not ship the full-resolution source).
-- Additional crystalline or reamorphized datasets are stored and noted in the details card, but the plots use the canonical pair: base amorphous and base crystalline, falling back to `_cryst_1` when no base crystalline file exists.
+- Each sample has at most one dataset per phase (`UNIQUE (sample_id, phase_id)`); the plots use the amorphous and crystalline datasets directly.
 
 ## Data pipeline
 
@@ -152,16 +152,14 @@ Important current input quirks:
 
 Thickness policy:
 
-- A single numeric thickness in nm is stored numerically in `samples.pcm_thickness_nm`.
+- The reported thickness is kept verbatim as text in `sample.pcm_thickness`; no numeric parsing or operations are performed on it. Current examples: `Sb2S3_1` → `100 nm`; `Sb2S3_2` → `100 nm and 1 µm`; Ge–Sn–Sb–Te–Se samples → `600-750 nm`.
 - Missing thickness becomes `NULL`.
-- Anything else (two values, a range, µm, non-nm units) is kept verbatim in `samples.pcm_thickness_text` and the row is still imported together with its optical datasets. Current examples: `Sb2S3_2` → `100 nm and 1 µm`; Ge–Sn–Sb–Te–Se samples → `600-750 nm`.
-- The report lists these rows in `thicknessTextRows` and in `warnings`, so nothing is dropped silently.
 - `source_model_has_parameters` accepts `available` and the existing typo `avialable` as true.
 - `capping_layer = none` produces no capping-layer row.
-- A capping layer whose thickness is not a numeric nm value keeps the sample, stores the material, and keeps the original text in `capping_layers.thickness_text` (e.g. `100-atomic-layer Al2O3 film`).
+- Capping-layer material and thickness are stored separately; the thickness is kept verbatim as text in `capping_layer.thickness` (e.g. `10 nm`, `100-atomic-layer Al2O3 film`).
 - Missing optional values are stored as `NULL`, not as text markers.
 
-The schema is defined in [scripts/build_database.py](scripts/build_database.py) and follows [doc/domain.puml](doc/domain.puml). Main tables: `materials`, `sources`, `samples`, `capping_layers`, `refractive_index_datasets`, `optical_data_points`, reference vocabulary tables and `build_info`.
+The schema is defined in [scripts/build_database.py](scripts/build_database.py) and follows [doc/domain.puml](doc/domain.puml). Main tables: `material`, `source`, `sample`, `capping_layer`, `refractive_index_dataset`, `optical_data_point`, reference vocabulary tables and `build_info`.
 
 ## Where to make common changes
 

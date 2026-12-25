@@ -8,41 +8,19 @@ import build_database as db
 N_SAMPLES = 85
 
 class MetadataParsingTests(unittest.TestCase):
-    def test_single_nm_thickness(self):
-        self.assertEqual(db.parse_thickness("100 nm"), (100.0, None))
-        self.assertEqual(db.parse_thickness("40nm"), (40.0, None))
-        self.assertEqual(db.parse_thickness("97.1 nm"), (97.1, None))
-        self.assertEqual(db.parse_thickness(" 100 nm "), (100.0, None))
-
-    def test_missing_thickness_is_allowed(self):
-        self.assertEqual(db.parse_thickness("not specified"), (None, None))
-        self.assertEqual(db.parse_thickness("—"), (None, None))
-
-    def test_ambiguous_thickness_is_kept_as_text(self):
-        for value in ("100 nm and 1 µm", "137 and 183 nm", "600-750 nm"):
-            nm, text = db.parse_thickness(value)
-            self.assertIsNone(nm)
-            self.assertEqual(text, value)
-
     def test_capping_layer(self):
         self.assertEqual(
             db.parse_capping_layer("10 nm ITO"),
-            (
-                {"material": "ITO", "thickness_nm": 10.0, "thickness_text": None},
-                [],
-            ),
+            {"material": "ITO", "thickness": "10 nm"},
         )
-        self.assertEqual(db.parse_capping_layer("none"), (None, []))
-        layer, warnings = db.parse_capping_layer("100-atomic-layer Al2O3 film")
+        self.assertIsNone(db.parse_capping_layer("none"))
         self.assertEqual(
-            layer,
+            db.parse_capping_layer("100-atomic-layer Al2O3 film"),
             {
                 "material": "Al2O3",
-                "thickness_nm": None,
-                "thickness_text": "100-atomic-layer Al2O3 film",
+                "thickness": "100-atomic-layer Al2O3 film",
             },
         )
-        self.assertTrue(warnings)
 
     def test_doi_normalization(self):
         self.assertEqual(
@@ -84,60 +62,86 @@ class CurrentDataBuildTests(unittest.TestCase):
             self.assertEqual(result["skippedFiles"], [])
             self.assertEqual(result["samples"], N_SAMPLES)
             self.assertEqual(result["datasets"], N_SAMPLES * 2)
-            self.assertGreater(len(result["thicknessTextRows"]), 0)
-            thickness_text = {
-                item["sampleId"]: item["thickness"]
-                for item in result["thicknessTextRows"]
-            }
-            self.assertEqual(thickness_text["Sb2S3_2"], "100 nm and 1 µm")
 
             with sqlite3.connect(output) as connection:
                 stored = connection.execute(
-                    "SELECT pcm_thickness_nm, pcm_thickness_text FROM samples WHERE id = 'Sb2S3_2'"
+                    "SELECT pcm_thickness FROM sample WHERE sample_id = 'Sb2S3_2'"
                 ).fetchone()
+                stored_numeric = connection.execute(
+                    "SELECT pcm_thickness FROM sample WHERE sample_id = 'Sb2S3_1'"
+                ).fetchone()
+                capping = connection.execute(
+                    "SELECT material, thickness FROM capping_layer WHERE sample_id = 'Sb2S3_1'"
+                ).fetchone()
+                sample_methods = connection.execute(
+                    """
+                    SELECT em.code, mm.name, fm.name, s.has_fitting_parameters
+                    FROM sample s
+                    JOIN extraction_method em ON em.id = s.extraction_method_id
+                    LEFT JOIN measurement_method mm ON mm.id = s.measurement_method_id
+                    LEFT JOIN fitting_model fm ON fm.id = s.fitting_model_id
+                    WHERE s.sample_id = 'Sb2S3_2'
+                    """
+                ).fetchone()
+                dataset_columns = [
+                    row[1]
+                    for row in connection.execute(
+                        "PRAGMA table_info(refractive_index_dataset)"
+                    )
+                ]
                 points = connection.execute(
                     """
                     SELECT COUNT(*)
-                    FROM optical_data_points o
-                    JOIN refractive_index_datasets d ON d.id = o.dataset_id
+                    FROM optical_data_point o
+                    JOIN refractive_index_dataset d ON d.id = o.dataset_id
                     WHERE d.sample_id = 'Sb2S3_2'
                     """
                 ).fetchone()
                 source = connection.execute(
-                    "SELECT first_author, publication_year FROM sources WHERE doi = '10.1002/adom.202002049'"
+                    "SELECT first_author, publication_year FROM source WHERE doi = '10.1002/adom.202002049'"
                 ).fetchone()
-                sample_codes = connection.execute(
+                sample_ids = connection.execute(
                     """
-                    SELECT id, sample_code
-                    FROM samples
-                    WHERE id IN ('Sb2S3_4a', 'Sb2S3_4b', 'Sb2S3_12a', 'Sb2S3_12b')
-                    ORDER BY id
-                    """
-                ).fetchall()
-                variants = connection.execute(
-                    """
-                    SELECT s.id, p.code
-                    FROM samples s
-                    JOIN refractive_index_datasets d ON d.sample_id = s.id
-                    JOIN phases p ON p.id = d.phase_id
-                    WHERE s.id IN ('Sb2S3_4a', 'Sb2S3_4b', 'Sb2S3_12a', 'Sb2S3_12b')
-                    ORDER BY s.id, p.code
+                    SELECT sample_id
+                    FROM sample
+                    WHERE sample_id IN ('Sb2S3_4a', 'Sb2S3_4b', 'Sb2S3_12a', 'Sb2S3_12b')
+                    ORDER BY sample_id
                     """
                 ).fetchall()
-            self.assertEqual(stored, (None, "100 nm and 1 µm"))
+                phases = connection.execute(
+                    """
+                    SELECT s.sample_id, p.code
+                    FROM sample s
+                    JOIN refractive_index_dataset d ON d.sample_id = s.sample_id
+                    JOIN phase p ON p.id = d.phase_id
+                    WHERE s.sample_id IN ('Sb2S3_4a', 'Sb2S3_4b', 'Sb2S3_12a', 'Sb2S3_12b')
+                    ORDER BY s.sample_id, p.code
+                    """
+                ).fetchall()
+            self.assertEqual(stored, ("100 nm and 1 µm",))
+            self.assertEqual(stored_numeric, ("100 nm",))
+            self.assertEqual(capping, ("ITO", "10 nm"))
+            self.assertEqual(
+                sample_methods,
+                ("FROM_AUTHOR", "Ellipsometry", "Tauc-Lorentz", None),
+            )
+            self.assertEqual(
+                dataset_columns,
+                ["id", "sample_id", "phase_id", "source_file"],
+            )
             self.assertGreater(points[0], 0)
             self.assertEqual(source, ("Fang et al.", 2021))
             self.assertEqual(
-                sample_codes,
+                sample_ids,
                 [
-                    ("Sb2S3_12a", "12a"),
-                    ("Sb2S3_12b", "12b"),
-                    ("Sb2S3_4a", "4a"),
-                    ("Sb2S3_4b", "4b"),
+                    ("Sb2S3_12a",),
+                    ("Sb2S3_12b",),
+                    ("Sb2S3_4a",),
+                    ("Sb2S3_4b",),
                 ],
             )
             self.assertEqual(
-                variants,
+                phases,
                 [
                     ("Sb2S3_12a", "AMORPHOUS"),
                     ("Sb2S3_12a", "CRYSTALLINE"),
@@ -161,7 +165,6 @@ class OpticalFileParsingTests(unittest.TestCase):
         self.assertIsNotNone(dataset)
         self.assertEqual(dataset.sample_id, "Sb2S3_1")
         self.assertEqual(dataset.phase, "AMORPHOUS")
-        self.assertEqual(dataset.variant, "base")
         self.assertEqual(dataset.lambda_nm, [400.0, 410.0])
         self.assertEqual(warnings, [])
 

@@ -1,4 +1,4 @@
-@startuml
+@startuml domain
 title Matlodge - Domain Model
 
 skinparam classAttributeIconSize 0
@@ -12,10 +12,9 @@ class Material {
 }
 
 class Sample {
-  /id : String
-  sampleCode : String
-  pcmThickness : Decimal
-  pcmThicknessText : String
+  /sampleId : String
+  pcmThickness : String
+  hasFittingParameters : Boolean
 }
 
 class Source {
@@ -24,7 +23,6 @@ class Source {
 }
 
 class RefractiveIndexDataset {
-  hasFittingParameters : Boolean
 }
 
 class OpticalDataPoint {
@@ -52,7 +50,6 @@ class RefractiveIndexMeasurementMethod {
 
 class EllipsometryFittingModel {
   name : String
-  description : String
 }
 
 class DepositionMethod {
@@ -61,8 +58,7 @@ class DepositionMethod {
 
 class CappingLayer {
   material : String
-  thickness : Decimal
-  thicknessText : String
+  thickness : String
 }
 
 ' ---- Associations ------------------------------------------------------
@@ -74,20 +70,19 @@ Sample *-- "datasets [1..*]" RefractiveIndexDataset
 RefractiveIndexDataset *-- "datapoints [0..*]" OpticalDataPoint
 
 RefractiveIndexDataset --> "phase [1]" Phase
-RefractiveIndexDataset --> "extractionMethod [1]" DataExtractionMethod
-RefractiveIndexDataset --> "measurementMethod [0..1]" RefractiveIndexMeasurementMethod
-RefractiveIndexDataset --> "fittingModel [0..1]" EllipsometryFittingModel
 
+Sample --> "extractionMethod [1]" DataExtractionMethod
+Sample --> "measurementMethod [0..1]" RefractiveIndexMeasurementMethod
+Sample --> "fittingModel [0..1]" EllipsometryFittingModel
 Sample --> "depositionMethod [0..1]" DepositionMethod
 Sample *-- "cappingLayer [0..1]" CappingLayer
 
 ' ---- Notes -------------------------------------------------------------
 
 note right of Sample
-  sampleCode is a number plus an optional letter and is
-  unique within a material. id is derived as formulation
-  + "_" + sampleCode (e.g. Sb2S3_1 or Sb2S3_12a) and is
-  unique in the database. pcmThickness is in nm.
+  sampleId is derived as formulation + "_" + code, where
+  code is a number plus an optional letter (e.g. Sb2S3_1
+  or Sb2S3_12a), and is unique in the database.
 end note
 
 note right of RefractiveIndexDataset
@@ -106,17 +101,16 @@ note bottom of DataExtractionMethod
 end note
 
 note bottom of CappingLayer
-  thickness is in nm. The capping layer is absent
-  when the sample has none (CSV value "none").
-  When the reported thickness is not a numeric nm
-  value it is kept in thicknessText.
+  thickness is the reported value kept verbatim as
+  text (e.g. "10 nm", "100-atomic-layer Al2O3 film").
+  The capping layer is absent when the sample has none
+  (CSV value "none").
 end note
 
 note right of Sample
-  pcmThickness is the numeric thickness in nm when
-  the source reports one value. Ambiguous values
-  (ranges, mixed units) are kept verbatim in
-  pcmThicknessText instead of dropping the sample.
+  pcmThickness is the reported thickness kept
+  verbatim as text (e.g. "100 nm", "600-750 nm"),
+  or absent when not reported.
 end note
 
 @enduml

@@ -40,16 +40,17 @@ EXTRACTION_METHODS = {
 PHASES = ("AMORPHOUS", "CRYSTALLINE")
 TRUE_MARKERS = {"available", "avialable"}
 
-THICKNESS_RE = re.compile(r"^(\d+(?:\.\d+)?)\s*nm$", re.IGNORECASE)
-CAPPING_RE = re.compile(r"^(\d+(?:\.\d+)?)\s*nm\s+(.+)$", re.IGNORECASE)
+CAPPING_RE = re.compile(
+    r"^(?P<thickness>\d+(?:\.\d+)?\s*nm)\s+(?P<material>.+)$", re.IGNORECASE
+)
 ATOMIC_LAYER_RE = re.compile(
     r"^[\d.-]+\s*atomic-layer\s+(.+?)(?:\s+film)?$", re.IGNORECASE
 )
 FILE_WITH_M_RE = re.compile(
-    r"^(?P<sample>.+)_m_(?P<phase>amorph|cryst|reamorph)(?:_(?P<variant>\d+))?$"
+    r"^(?P<sample>.+)_m_(?P<phase>amorph|cryst|reamorph)$"
 )
 FILE_WITHOUT_M_RE = re.compile(
-    r"^(?P<sample>.+)_(?P<phase>amorph|cryst|reamorph)(?:_(?P<variant>\d+))?$"
+    r"^(?P<sample>.+)_(?P<phase>amorph|cryst|reamorph)$"
 )
 SAMPLE_ID_RE = re.compile(
     r"^(?P<material>.+)_(?P<sample_code>\d+[A-Za-z]?)$"
@@ -60,7 +61,6 @@ SAMPLE_ID_RE = re.compile(
 class Dataset:
     sample_id: str
     phase: str
-    variant: str
     source_file: str
     lambda_nm: list[float]
     n: list[float]
@@ -73,7 +73,6 @@ class Dataset:
 class MetadataRow:
     sample_id: str
     material: str
-    sample_code: str
     source_doi: str
     source_title: str
     extraction_method: str
@@ -81,9 +80,8 @@ class MetadataRow:
     fitting_model: str | None
     has_fitting_parameters: int | None
     deposition_method: str | None
-    thickness_nm: float | None
-    capping_layer: dict[str, str | float | None] | None
-    thickness_text: str | None = None
+    pcm_thickness: str | None
+    capping_layer: dict[str, str | None] | None
     notes: str | None = None
     first_author: str | None = None
     publication_year: int | None = None
@@ -96,7 +94,6 @@ class BuildState:
     warnings: list[str] = field(default_factory=list)
     skipped_metadata: list[dict] = field(default_factory=list)
     skipped_files: list[dict] = field(default_factory=list)
-    thickness_text_rows: list[dict] = field(default_factory=list)
 
 
 def clean(value: str | None) -> str:
@@ -115,52 +112,31 @@ def parse_sample_id(sample_id: str) -> tuple[str, str] | None:
     return match.group("material"), match.group("sample_code")
 
 
-def parse_thickness(value: str) -> tuple[float | None, str | None]:
-    """Return (thickness in nm, original text).
+def parse_capping_layer(value: str) -> dict[str, str | None] | None:
+    """Return the capping layer, or None.
 
-    A single numeric nm value becomes a number. Anything else (ranges, mixed
-    units, "100 nm and 1 µm") keeps the original text so the sample and its
-    optical data are still imported and the uncertainty is not lost.
-    """
-    value = optional(value)
-    if value is None:
-        return None, None
-    match = THICKNESS_RE.fullmatch(value)
-    if not match:
-        return None, value
-    return float(match.group(1)), None
-
-
-def parse_capping_layer(
-    value: str,
-) -> tuple[dict[str, str | float | None] | None, list[str]]:
-    """Return (capping layer, warnings).
-
-    ``none`` and missing values produce no capping layer. A capping layer whose
-    thickness cannot be expressed in nm is retained with its original text.
+    ``none`` and missing values produce no capping layer. The reported
+    thickness is retained verbatim as text.
     """
     value = optional(value)
     if value is None or value.lower() == "none":
-        return None, []
+        return None
     match = CAPPING_RE.fullmatch(value)
     if match:
         return {
-            "material": match.group(2).strip(),
-            "thickness_nm": float(match.group(1)),
-            "thickness_text": None,
-        }, []
+            "material": match.group("material").strip(),
+            "thickness": match.group("thickness"),
+        }
     match = ATOMIC_LAYER_RE.fullmatch(value)
     if match:
         return {
             "material": match.group(1).strip(),
-            "thickness_nm": None,
-            "thickness_text": value,
-        }, [f"capping layer thickness kept as text: {value!r}"]
+            "thickness": value,
+        }
     return {
         "material": value,
-        "thickness_nm": None,
-        "thickness_text": value,
-    }, [f"capping layer kept as text: {value!r}"]
+        "thickness": value,
+    }
 
 
 def normalize_doi(value: str) -> str:
@@ -238,14 +214,7 @@ def load_metadata(
                 )
                 continue
 
-            thickness_nm, thickness_text = parse_thickness(raw.get("thickness"))
-            if thickness_text is not None:
-                state.thickness_text_rows.append(
-                    {"sampleId": sample_id, "thickness": thickness_text}
-                )
-                state.warnings.append(
-                    f"{sample_id}: thickness kept as text: {thickness_text!r}"
-                )
+            pcm_thickness = optional(raw.get("thickness"))
 
             source_doi = normalize_doi(raw.get("source_doi"))
             source_title = clean(raw.get("source_title"))
@@ -270,11 +239,7 @@ def load_metadata(
                 )
                 continue
 
-            capping_layer, capping_warnings = parse_capping_layer(
-                raw.get("capping_layer")
-            )
-            for warning in capping_warnings:
-                state.warnings.append(f"{sample_id}: {warning}")
+            capping_layer = parse_capping_layer(raw.get("capping_layer"))
 
             existing_title = source_titles.get(source_doi)
             if existing_title is not None and existing_title != source_title:
@@ -317,7 +282,6 @@ def load_metadata(
             rows[sample_id] = MetadataRow(
                 sample_id=sample_id,
                 material=material,
-                sample_code=parsed_id[1],
                 source_doi=source_doi,
                 source_title=source_titles[source_doi],
                 extraction_method=extraction_method,
@@ -327,8 +291,7 @@ def load_metadata(
                     raw.get("source_model_has_parameters")
                 ),
                 deposition_method=optional(raw.get("deposition_method")),
-                thickness_nm=thickness_nm,
-                thickness_text=thickness_text,
+                pcm_thickness=pcm_thickness,
                 notes=optional(raw.get("notes")),
                 capping_layer=capping_layer,
                 first_author=source_authors.get(source_doi),
@@ -354,12 +317,7 @@ def parse_optical_file(path: Path) -> tuple[Dataset | None, list[str], dict]:
 
     sample_id = match.group("sample")
     phase_code = match.group("phase")
-    variant = match.group("variant") or "base"
-    if phase_code == "reamorph":
-        phase = "AMORPHOUS"
-        variant = "reamorph"
-    else:
-        phase = "AMORPHOUS" if phase_code == "amorph" else "CRYSTALLINE"
+    phase = "AMORPHOUS" if phase_code in ("amorph", "reamorph") else "CRYSTALLINE"
 
     values: dict[float, tuple[float, float]] = {}
     malformed = 0
@@ -416,7 +374,6 @@ def parse_optical_file(path: Path) -> tuple[Dataset | None, list[str], dict]:
     dataset = Dataset(
         sample_id=sample_id,
         phase=phase,
-        variant=variant,
         source_file=path.name,
         lambda_nm=[item[0] for item in ordered],
         n=[item[1][0] for item in ordered],
@@ -428,7 +385,6 @@ def parse_optical_file(path: Path) -> tuple[Dataset | None, list[str], dict]:
         "file": path.name,
         "sampleId": sample_id,
         "phase": phase,
-        "variant": variant,
         "validRows": len(values),
         "malformedRows": malformed,
     }
@@ -444,80 +400,74 @@ def create_schema(connection: sqlite3.Connection) -> None:
         """
         PRAGMA foreign_keys = ON;
 
-        CREATE TABLE materials (
+        CREATE TABLE material (
             id INTEGER PRIMARY KEY,
             formulation TEXT NOT NULL UNIQUE
         );
 
-        CREATE TABLE sources (
+        CREATE TABLE source (
             doi TEXT PRIMARY KEY,
             title TEXT NOT NULL,
             first_author TEXT,
             publication_year INTEGER
         );
 
-        CREATE TABLE phases (
+        CREATE TABLE phase (
             id INTEGER PRIMARY KEY,
             code TEXT NOT NULL UNIQUE
         );
 
-        CREATE TABLE extraction_methods (
+        CREATE TABLE extraction_method (
             id INTEGER PRIMARY KEY,
             code TEXT NOT NULL UNIQUE
         );
 
-        CREATE TABLE measurement_methods (
+        CREATE TABLE measurement_method (
             id INTEGER PRIMARY KEY,
             name TEXT NOT NULL UNIQUE
         );
 
-        CREATE TABLE fitting_models (
-            id INTEGER PRIMARY KEY,
-            name TEXT NOT NULL UNIQUE,
-            description TEXT
-        );
-
-        CREATE TABLE deposition_methods (
+        CREATE TABLE fitting_model (
             id INTEGER PRIMARY KEY,
             name TEXT NOT NULL UNIQUE
         );
 
-        CREATE TABLE samples (
-            id TEXT PRIMARY KEY,
-            material_id INTEGER NOT NULL REFERENCES materials(id),
-            sample_code TEXT NOT NULL,
-            source_doi TEXT NOT NULL REFERENCES sources(doi),
-            pcm_thickness_nm REAL,
-            pcm_thickness_text TEXT,
-            notes TEXT,
-            deposition_method_id INTEGER REFERENCES deposition_methods(id),
-            UNIQUE (material_id, sample_code)
-        );
-
-        CREATE TABLE capping_layers (
-            sample_id TEXT PRIMARY KEY REFERENCES samples(id) ON DELETE CASCADE,
-            material TEXT NOT NULL,
-            thickness_nm REAL,
-            thickness_text TEXT
-        );
-
-        CREATE TABLE refractive_index_datasets (
+        CREATE TABLE deposition_method (
             id INTEGER PRIMARY KEY,
-            sample_id TEXT NOT NULL REFERENCES samples(id) ON DELETE CASCADE,
-            phase_id INTEGER NOT NULL REFERENCES phases(id),
-            extraction_method_id INTEGER NOT NULL REFERENCES extraction_methods(id),
-            measurement_method_id INTEGER REFERENCES measurement_methods(id),
-            fitting_model_id INTEGER REFERENCES fitting_models(id),
+            name TEXT NOT NULL UNIQUE
+        );
+
+        CREATE TABLE sample (
+            material_id INTEGER NOT NULL REFERENCES material(id),
+            sample_id TEXT PRIMARY KEY,
+            source_doi TEXT NOT NULL REFERENCES source(doi),
+            extraction_method_id INTEGER NOT NULL REFERENCES extraction_method(id),
+            measurement_method_id INTEGER REFERENCES measurement_method(id),
+            fitting_model_id INTEGER REFERENCES fitting_model(id),
             has_fitting_parameters INTEGER CHECK (
                 has_fitting_parameters IS NULL OR has_fitting_parameters IN (0, 1)
             ),
-            variant TEXT NOT NULL,
-            source_file TEXT NOT NULL,
-            UNIQUE (sample_id, phase_id, variant)
+            deposition_method_id INTEGER REFERENCES deposition_method(id),
+            pcm_thickness TEXT,
+            notes TEXT
         );
 
-        CREATE TABLE optical_data_points (
-            dataset_id INTEGER NOT NULL REFERENCES refractive_index_datasets(id)
+        CREATE TABLE capping_layer (
+            sample_id TEXT PRIMARY KEY REFERENCES sample(sample_id) ON DELETE CASCADE,
+            material TEXT NOT NULL,
+            thickness TEXT
+        );
+
+        CREATE TABLE refractive_index_dataset (
+            id INTEGER PRIMARY KEY,
+            sample_id TEXT NOT NULL REFERENCES sample(sample_id) ON DELETE CASCADE,
+            phase_id INTEGER NOT NULL REFERENCES phase(id),
+            source_file TEXT NOT NULL,
+            UNIQUE (sample_id, phase_id)
+        );
+
+        CREATE TABLE optical_data_point (
+            dataset_id INTEGER NOT NULL REFERENCES refractive_index_dataset(id)
                 ON DELETE CASCADE,
             lambda_nm REAL NOT NULL,
             n REAL NOT NULL,
@@ -529,18 +479,14 @@ def create_schema(connection: sqlite3.Connection) -> None:
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL
         );
-
-        CREATE INDEX idx_samples_material ON samples(material_id, sample_code);
-        CREATE INDEX idx_datasets_sample ON refractive_index_datasets(sample_id, phase_id);
-        CREATE INDEX idx_points_dataset ON optical_data_points(dataset_id, lambda_nm);
         """
     )
     connection.executemany(
-        "INSERT INTO phases (id, code) VALUES (?, ?)",
+        "INSERT INTO phase (id, code) VALUES (?, ?)",
         [(1, "AMORPHOUS"), (2, "CRYSTALLINE")],
     )
     connection.executemany(
-        "INSERT INTO extraction_methods (id, code) VALUES (?, ?)",
+        "INSERT INTO extraction_method (id, code) VALUES (?, ?)",
         [
             (1, "SUPPLEMENTARY_MATERIAL"),
             (2, "DIGITIZED"),
@@ -598,19 +544,19 @@ def write_database(
         connection.execute("PRAGMA foreign_keys = ON")
         create_schema(connection)
 
-        material_ids = IdLookup(connection, "materials", "id", "formulation")
+        material_ids = IdLookup(connection, "material", "id", "formulation")
         deposition_ids = IdLookup(
-            connection, "deposition_methods", "id", "name"
+            connection, "deposition_method", "id", "name"
         )
         measurement_ids = IdLookup(
-            connection, "measurement_methods", "id", "name"
+            connection, "measurement_method", "id", "name"
         )
-        fitting_ids = IdLookup(connection, "fitting_models", "id", "name")
+        fitting_ids = IdLookup(connection, "fitting_model", "id", "name")
         phase_ids = {"AMORPHOUS": 1, "CRYSTALLINE": 2}
         extraction_ids = {
             row[0]: row[1]
             for row in connection.execute(
-                "SELECT code, id FROM extraction_methods"
+                "SELECT code, id FROM extraction_method"
             ).fetchall()
         }
 
@@ -628,7 +574,7 @@ def write_database(
             assert material_id is not None
             connection.execute(
                 """
-                INSERT INTO sources (doi, title, first_author, publication_year)
+                INSERT INTO source (doi, title, first_author, publication_year)
                 VALUES (?, ?, ?, ?)
                 ON CONFLICT(doi) DO NOTHING
                 """,
@@ -641,21 +587,24 @@ def write_database(
             )
             connection.execute(
                 """
-                INSERT INTO samples (
-                    id, material_id, sample_code, source_doi,
-                    pcm_thickness_nm, pcm_thickness_text, notes,
-                    deposition_method_id
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO sample (
+                    material_id, sample_id, source_doi,
+                    extraction_method_id, measurement_method_id,
+                    fitting_model_id, has_fitting_parameters,
+                    deposition_method_id, pcm_thickness, notes
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    sample_id,
                     material_id,
-                    row.sample_code,
+                    sample_id,
                     row.source_doi,
-                    row.thickness_nm,
-                    row.thickness_text,
-                    row.notes,
+                    extraction_ids[row.extraction_method],
+                    measurement_ids.get(row.measurement_method),
+                    fitting_ids.get(row.fitting_model),
+                    row.has_fitting_parameters,
                     deposition_ids.get(row.deposition_method),
+                    row.pcm_thickness,
+                    row.notes,
                 ),
             )
             sample_count += 1
@@ -664,15 +613,14 @@ def write_database(
             if row.capping_layer is not None:
                 connection.execute(
                     """
-                    INSERT INTO capping_layers (
-                        sample_id, material, thickness_nm, thickness_text
-                    ) VALUES (?, ?, ?, ?)
+                    INSERT INTO capping_layer (
+                        sample_id, material, thickness
+                    ) VALUES (?, ?, ?)
                     """,
                     (
                         sample_id,
                         row.capping_layer["material"],
-                        row.capping_layer["thickness_nm"],
-                        row.capping_layer["thickness_text"],
+                        row.capping_layer["thickness"],
                     ),
                 )
 
@@ -680,26 +628,18 @@ def write_database(
                 sample_datasets,
                 key=lambda item: (
                     item.phase,
-                    item.variant,
                     item.source_file,
                 ),
             ):
                 cursor = connection.execute(
                     """
-                    INSERT INTO refractive_index_datasets (
-                        sample_id, phase_id, extraction_method_id,
-                        measurement_method_id, fitting_model_id,
-                        has_fitting_parameters, variant, source_file
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO refractive_index_dataset (
+                        sample_id, phase_id, source_file
+                    ) VALUES (?, ?, ?)
                     """,
                     (
                         sample_id,
                         phase_ids[dataset.phase],
-                        extraction_ids[row.extraction_method],
-                        measurement_ids.get(row.measurement_method),
-                        fitting_ids.get(row.fitting_model),
-                        row.has_fitting_parameters,
-                        dataset.variant,
                         dataset.source_file,
                     ),
                 )
@@ -707,7 +647,7 @@ def write_database(
                 dataset_count += 1
                 connection.executemany(
                     """
-                    INSERT INTO optical_data_points (dataset_id, lambda_nm, n, k)
+                    INSERT INTO optical_data_point (dataset_id, lambda_nm, n, k)
                     VALUES (?, ?, ?, ?)
                     """,
                     (
@@ -721,7 +661,6 @@ def write_database(
 
         generated_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
         build_info = {
-            "schema_version": "1",
             "generated_at": generated_at,
             "sample_count": str(sample_count),
             "dataset_count": str(dataset_count),
@@ -731,7 +670,6 @@ def write_database(
             "INSERT INTO build_info (key, value) VALUES (?, ?)",
             build_info.items(),
         )
-        connection.execute("PRAGMA user_version = 1")
         connection.commit()
 
         foreign_key_errors = connection.execute("PRAGMA foreign_key_check").fetchall()
@@ -827,7 +765,6 @@ def build(data_dir: Path, output: Path, report_path: Path, dry_run: bool = False
         "opticalFilesParsed": parsed_files,
         "skippedMetadata": state.skipped_metadata,
         "skippedFiles": state.skipped_files,
-        "thicknessTextRows": state.thickness_text_rows,
         "warnings": state.warnings,
         "sourceCount": len(source_titles),
     }

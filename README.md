@@ -42,7 +42,7 @@ Opening the link restores that selection. The material and sample dropdowns are 
 The **Download data** button in the **Sample details** header opens a dialog listing the selected samples and their exported files. **Download Samples** creates a ZIP named `madloge-samples-YYYY-MM-DD_HH-MM-SS.zip` with a top folder of the same name containing:
 
 - `README.md` — provenance for each sample and a Matlodge URL that reopens the selection;
-- `<sample_id>_amorph.txt` and `<sample_id>_cryst.txt` — tab-separated `lambda` (nm), `n`, `k` data for the canonical amorphous and crystalline datasets.
+- `<sample_id>_amorph.txt` and `<sample_id>_cryst.txt` — tab-separated `lambda` (nm), `n`, `k` data for the amorphous and crystalline datasets.
 
 ## Production build
 
@@ -69,7 +69,7 @@ It writes:
 - `public/data/matlodge.sqlite` — the runtime database;
 - `build/db-report.json` — import counts, skipped rows, warnings and parsed-file statistics.
 
-Every metadata row is imported. A thickness that is a single value in nm is stored numerically; ambiguous values (`100 nm and 1 µm`, `600-750 nm`, atomic-layer films) keep their original text in `pcm_thickness_text` / `capping_layers.thickness_text`, so neither the sample nor its optical data is lost. The expected number of valid samples and datasets is defined by `N_SAMPLES` in [scripts/test_build_database.py](scripts/test_build_database.py). Missing optional values are stored as `NULL`.
+Every metadata row is imported. The reported PCM thickness is stored verbatim as text in `sample.pcm_thickness` (e.g. `100 nm`, `100 nm and 1 µm`, `600-750 nm`), and capping-layer thicknesses are stored verbatim as text in `capping_layer.thickness`, so neither the sample nor its optical data is lost. The expected number of valid samples and datasets is defined by `N_SAMPLES` in [scripts/test_build_database.py](scripts/test_build_database.py). Missing optional values are stored as `NULL`.
 
 Run the database checks with:
 
@@ -81,12 +81,12 @@ npm run test
 
 The schema follows `doc/domain.puml`:
 
-- `materials`, `sources`, `samples`
-- `capping_layers`
-- `refractive_index_datasets` (phase, extraction method, measurement method, fitting model, fitting-parameter availability, variant, source file)
-- `optical_data_points` (`dataset_id`, `lambda_nm`, `n`, `k`)
-- reference tables for phases, extraction methods, measurement methods, fitting models and deposition methods
-- `build_info` for schema version and build metadata
+- `material`, `source`, `sample`
+- `capping_layer`
+- `refractive_index_dataset` (phase, source file) — at most one dataset per sample and phase; extraction method, measurement method, fitting model and fitting-parameter availability live on `sample`
+- `optical_data_point` (`dataset_id`, `lambda_nm`, `n`, `k`)
+- reference tables `phase`, `extraction_method`, `measurement_method`, `fitting_model` and `deposition_method`
+- `build_info` for build metadata
 
 The browser opens the SQLite file read-only and computes Δ curves locally from the selected amorphous and crystalline datasets. No SQL endpoint or server-side database exists.
 

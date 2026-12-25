@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import type { DatasetSummary, SelectedSample } from "../types";
+import type { SelectedSample } from "../types";
 import { sourceCitation } from "../lib/citation";
 import { formatFormula } from "../lib/formula";
 import { DownloadDialog } from "./DownloadDialog";
@@ -25,26 +25,14 @@ function extractionLabel(value: string | null | undefined): string {
   return EXTRACTION_LABELS[value] ?? value;
 }
 
-function thickness(value: number | null, text: string | null): string {
-  if (value !== null) return `${value} nm`;
-  return text ?? "Not reported";
-}
-
 function cappingLayer(sample: SelectedSample["bundle"]["sample"]): string {
   if (!sample.cappingMaterial) return "None / not reported";
-  if (sample.cappingThicknessNm !== null) {
-    return `${sample.cappingThicknessNm} nm ${sample.cappingMaterial}`;
-  }
-  const text = sample.cappingThicknessText;
-  if (!text) return sample.cappingMaterial;
+  const thickness = sample.cappingThickness;
+  if (!thickness) return sample.cappingMaterial;
   // The raw text often already names the material ("100-atomic-layer Al2O3 film").
-  return text.toLowerCase().includes(sample.cappingMaterial.toLowerCase())
-    ? text
-    : `${text} ${sample.cappingMaterial}`;
-}
-
-function phaseLabel(dataset: DatasetSummary): string {
-  return dataset.phase === "AMORPHOUS" ? "amorphous" : "crystalline";
+  return thickness.toLowerCase().includes(sample.cappingMaterial.toLowerCase())
+    ? thickness
+    : `${thickness} ${sample.cappingMaterial}`;
 }
 
 function detailValue(sample: SelectedSample): {
@@ -54,20 +42,19 @@ function detailValue(sample: SelectedSample): {
   fittingParameters: string;
   deposition: string;
 } {
-  const primary = sample.bundle.amorphous ?? sample.bundle.crystalline;
-  const fitting = primary?.fittingModel ?? null;
-  const hasParameters = primary?.hasFittingParameters;
+  const metadata = sample.bundle.sample;
+  const hasParameters = metadata.hasFittingParameters;
   return {
-    extraction: extractionLabel(primary?.extractionMethod),
-    measurement: valueOrFallback(primary?.measurementMethod),
-    fittingModel: valueOrFallback(fitting),
+    extraction: extractionLabel(metadata.extractionMethod),
+    measurement: valueOrFallback(metadata.measurementMethod),
+    fittingModel: valueOrFallback(metadata.fittingModel),
     fittingParameters:
       hasParameters === null
         ? "Not reported"
         : hasParameters
           ? "Available"
           : "Not available",
-    deposition: valueOrFallback(sample.bundle.sample.depositionMethod),
+    deposition: valueOrFallback(metadata.depositionMethod),
   };
 }
 
@@ -110,7 +97,6 @@ export function SampleDetails({ selected }: SampleDetailsProps) {
       <div className="details-grid">
         {selected.map((sample) => {
           const values = detailValue(sample);
-          const alternates = sample.bundle.alternates;
           return (
             <article className="detail-card" key={sample.summary.id}>
               <div className="detail-card-header">
@@ -167,35 +153,13 @@ export function SampleDetails({ selected }: SampleDetailsProps) {
                 </div>
                 <div>
                   <dt>PCM thickness</dt>
-                  <dd>
-                    {thickness(
-                      sample.bundle.sample.pcmThicknessNm,
-                      sample.bundle.sample.pcmThicknessText,
-                    )}
-                  </dd>
+                  <dd>{sample.bundle.sample.pcmThickness ?? "Not reported"}</dd>
                 </div>
                 <div>
                   <dt>Capping layer</dt>
                   <dd>{cappingLayer(sample.bundle.sample)}</dd>
                 </div>
               </dl>
-
-              {alternates.length > 0 && (
-                <p className="alternate-note">
-                  {alternates.length} additional dataset
-                  {alternates.length === 1 ? "" : "s"} in the database:{" "}
-                  {alternates
-                    .map(
-                      (dataset) =>
-                        `${phaseLabel(dataset)}${
-                          dataset.variant === "base"
-                            ? ""
-                            : ` ${dataset.variant}`
-                        }`,
-                    )
-                    .join(", ")}
-                </p>
-              )}
 
               {sample.bundle.sample.notes?.trim() && (
                 <p className="sample-notes">{sample.bundle.sample.notes}</p>

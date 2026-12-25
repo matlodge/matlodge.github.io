@@ -80,9 +80,9 @@ export async function fetchMaterials(): Promise<MaterialSummary[]> {
   }>(
     database,
     `
-      SELECT m.id, m.formulation, COUNT(s.id) AS sample_count
-      FROM materials m
-      JOIN samples s ON s.material_id = m.id
+      SELECT m.id, m.formulation, COUNT(s.sample_id) AS sample_count
+      FROM material m
+      JOIN sample s ON s.material_id = m.id
       GROUP BY m.id, m.formulation
       ORDER BY m.formulation COLLATE NOCASE
     `,
@@ -97,16 +97,15 @@ export async function fetchSampleCount(): Promise<number> {
   const database = await getDatabase();
   const rows = queryRows<{ count: number }>(
     database,
-    "SELECT COUNT(*) AS count FROM samples",
+    "SELECT COUNT(*) AS count FROM sample",
   );
   return rows.length > 0 ? asNumber(rows[0].count) : 0;
 }
 
 type SampleSummaryRow = {
-  id: string;
+  sample_id: string;
   material_id: number;
   formulation: string;
-  sample_code: string;
   source_doi: string;
   source_title: string;
   first_author: string | null;
@@ -122,70 +121,68 @@ type SampleSummaryRow = {
 
 const SAMPLE_SUMMARY_SELECT = `
   SELECT
-    s.id,
+    s.sample_id,
     s.material_id,
     m.formulation,
-    s.sample_code,
     s.source_doi,
     src.title AS source_title,
     src.first_author,
     src.publication_year,
     EXISTS(
       SELECT 1
-      FROM refractive_index_datasets d
-      JOIN phases p ON p.id = d.phase_id
-      WHERE d.sample_id = s.id AND p.code = 'AMORPHOUS'
+      FROM refractive_index_dataset d
+      JOIN phase p ON p.id = d.phase_id
+      WHERE d.sample_id = s.sample_id AND p.code = 'AMORPHOUS'
     ) AS has_amorphous,
     EXISTS(
       SELECT 1
-      FROM refractive_index_datasets d
-      JOIN phases p ON p.id = d.phase_id
-      WHERE d.sample_id = s.id AND p.code = 'CRYSTALLINE'
+      FROM refractive_index_dataset d
+      JOIN phase p ON p.id = d.phase_id
+      WHERE d.sample_id = s.sample_id AND p.code = 'CRYSTALLINE'
     ) AS has_crystalline,
     (
       SELECT COUNT(*)
-      FROM refractive_index_datasets d
-      WHERE d.sample_id = s.id
+      FROM refractive_index_dataset d
+      WHERE d.sample_id = s.sample_id
     ) AS dataset_count,
     (
       SELECT MIN(o.lambda_nm)
-      FROM optical_data_points o
-      JOIN refractive_index_datasets d ON d.id = o.dataset_id
-      JOIN phases p ON p.id = d.phase_id
-      WHERE d.sample_id = s.id AND p.code = 'AMORPHOUS'
+      FROM optical_data_point o
+      JOIN refractive_index_dataset d ON d.id = o.dataset_id
+      JOIN phase p ON p.id = d.phase_id
+      WHERE d.sample_id = s.sample_id AND p.code = 'AMORPHOUS'
     ) AS amor_min,
     (
       SELECT MAX(o.lambda_nm)
-      FROM optical_data_points o
-      JOIN refractive_index_datasets d ON d.id = o.dataset_id
-      JOIN phases p ON p.id = d.phase_id
-      WHERE d.sample_id = s.id AND p.code = 'AMORPHOUS'
+      FROM optical_data_point o
+      JOIN refractive_index_dataset d ON d.id = o.dataset_id
+      JOIN phase p ON p.id = d.phase_id
+      WHERE d.sample_id = s.sample_id AND p.code = 'AMORPHOUS'
     ) AS amor_max,
     (
       SELECT MIN(o.lambda_nm)
-      FROM optical_data_points o
-      JOIN refractive_index_datasets d ON d.id = o.dataset_id
-      JOIN phases p ON p.id = d.phase_id
-      WHERE d.sample_id = s.id AND p.code = 'CRYSTALLINE'
+      FROM optical_data_point o
+      JOIN refractive_index_dataset d ON d.id = o.dataset_id
+      JOIN phase p ON p.id = d.phase_id
+      WHERE d.sample_id = s.sample_id AND p.code = 'CRYSTALLINE'
     ) AS cryst_min,
     (
       SELECT MAX(o.lambda_nm)
-      FROM optical_data_points o
-      JOIN refractive_index_datasets d ON d.id = o.dataset_id
-      JOIN phases p ON p.id = d.phase_id
-      WHERE d.sample_id = s.id AND p.code = 'CRYSTALLINE'
+      FROM optical_data_point o
+      JOIN refractive_index_dataset d ON d.id = o.dataset_id
+      JOIN phase p ON p.id = d.phase_id
+      WHERE d.sample_id = s.sample_id AND p.code = 'CRYSTALLINE'
     ) AS cryst_max
-  FROM samples s
-  JOIN materials m ON m.id = s.material_id
-  JOIN sources src ON src.doi = s.source_doi
+  FROM sample s
+  JOIN material m ON m.id = s.material_id
+  JOIN source src ON src.doi = s.source_doi
 `;
 
 function mapSampleSummary(row: SampleSummaryRow): SampleSummary {
   return {
-    id: String(row.id),
+    id: String(row.sample_id),
     materialId: asNumber(row.material_id),
     material: String(row.formulation),
-    sampleCode: String(row.sample_code),
     sourceDoi: String(row.source_doi),
     sourceTitle: String(row.source_title),
     firstAuthor: asNullableString(row.first_author),
@@ -198,13 +195,28 @@ function mapSampleSummary(row: SampleSummaryRow): SampleSummary {
   };
 }
 
+function compareSampleSummaries(a: SampleSummary, b: SampleSummary): number {
+  const parseCode = (id: string): [number, string] => {
+    const match = /_(\d+[A-Za-z]?)$/.exec(id);
+    if (!match) return [Number.MAX_SAFE_INTEGER, id];
+    return [Number.parseInt(match[1], 10), match[1]];
+  };
+  const [numberA, codeA] = parseCode(a.id);
+  const [numberB, codeB] = parseCode(b.id);
+  if (numberA !== numberB) return numberA - numberB;
+  if (codeA !== codeB) return codeA.localeCompare(codeB);
+  return a.id.localeCompare(b.id);
+}
+
 export async function fetchSamples(materialId: number): Promise<SampleSummary[]> {
   const database = await getDatabase();
   return queryRows<SampleSummaryRow>(
     database,
-    `${SAMPLE_SUMMARY_SELECT} WHERE s.material_id = ? ORDER BY CAST(s.sample_code AS INTEGER), s.sample_code`,
+    `${SAMPLE_SUMMARY_SELECT} WHERE s.material_id = ?`,
     [materialId],
-  ).map(mapSampleSummary);
+  )
+    .map(mapSampleSummary)
+    .sort(compareSampleSummaries);
 }
 
 /**
@@ -219,7 +231,7 @@ export async function fetchSampleSummaries(
   const placeholders = sampleIds.map(() => "?").join(", ");
   const rows = queryRows<SampleSummaryRow>(
     database,
-    `${SAMPLE_SUMMARY_SELECT} WHERE s.id IN (${placeholders})`,
+    `${SAMPLE_SUMMARY_SELECT} WHERE s.sample_id IN (${placeholders})`,
     sampleIds,
   ).map(mapSampleSummary);
   const byId = new Map(rows.map((sample) => [sample.id, sample]));
@@ -236,24 +248,13 @@ function toRange(min: unknown, max: unknown): WavelengthRange | null {
 
 function pickAmorphous(datasets: DatasetSummary[]): DatasetSummary | null {
   return (
-    datasets.find(
-      (dataset) => dataset.phase === "AMORPHOUS" && dataset.variant === "base",
-    ) ??
-    datasets.find((dataset) => dataset.phase === "AMORPHOUS") ??
-    null
+    datasets.find((dataset) => dataset.phase === "AMORPHOUS") ?? null
   );
 }
 
 function pickCrystalline(datasets: DatasetSummary[]): DatasetSummary | null {
   return (
-    datasets.find(
-      (dataset) => dataset.phase === "CRYSTALLINE" && dataset.variant === "base",
-    ) ??
-    datasets.find(
-      (dataset) => dataset.phase === "CRYSTALLINE" && dataset.variant === "1",
-    ) ??
-    datasets.find((dataset) => dataset.phase === "CRYSTALLINE") ??
-    null
+    datasets.find((dataset) => dataset.phase === "CRYSTALLINE") ?? null
   );
 }
 
@@ -274,7 +275,7 @@ function loadCurves(
     database,
     `
       SELECT dataset_id, lambda_nm, n, k
-      FROM optical_data_points
+      FROM optical_data_point
       WHERE dataset_id IN (${placeholders})
       ORDER BY dataset_id, lambda_nm
     `,
@@ -298,44 +299,49 @@ function loadCurves(
 export async function fetchSampleBundle(sampleId: string): Promise<SampleBundle> {
   const database = await getDatabase();
   const sampleRows = queryRows<{
-    id: string;
+    sample_id: string;
     formulation: string;
-    sample_code: string;
     source_doi: string;
     source_title: string;
     first_author: string | null;
     publication_year: number | null;
-    pcm_thickness_nm: number | null;
-    pcm_thickness_text: string | null;
+    extraction_method: string;
+    measurement_method: string | null;
+    fitting_model: string | null;
+    has_fitting_parameters: number | null;
+    pcm_thickness: string | null;
     notes: string | null;
     deposition_method: string | null;
     capping_material: string | null;
-    capping_thickness_nm: number | null;
-    capping_thickness_text: string | null;
+    capping_thickness: string | null;
   }>(
     database,
     `
       SELECT
-        s.id,
+        s.sample_id,
         m.formulation,
-        s.sample_code,
         s.source_doi,
         src.title AS source_title,
         src.first_author,
         src.publication_year,
-        s.pcm_thickness_nm,
-        s.pcm_thickness_text,
+        em.code AS extraction_method,
+        mm.name AS measurement_method,
+        fm.name AS fitting_model,
+        s.has_fitting_parameters,
+        s.pcm_thickness,
         s.notes,
         dm.name AS deposition_method,
         cl.material AS capping_material,
-        cl.thickness_nm AS capping_thickness_nm,
-        cl.thickness_text AS capping_thickness_text
-      FROM samples s
-      JOIN materials m ON m.id = s.material_id
-      JOIN sources src ON src.doi = s.source_doi
-      LEFT JOIN deposition_methods dm ON dm.id = s.deposition_method_id
-      LEFT JOIN capping_layers cl ON cl.sample_id = s.id
-      WHERE s.id = ?
+        cl.thickness AS capping_thickness
+      FROM sample s
+      JOIN material m ON m.id = s.material_id
+      JOIN source src ON src.doi = s.source_doi
+      JOIN extraction_method em ON em.id = s.extraction_method_id
+      LEFT JOIN measurement_method mm ON mm.id = s.measurement_method_id
+      LEFT JOIN fitting_model fm ON fm.id = s.fitting_model_id
+      LEFT JOIN deposition_method dm ON dm.id = s.deposition_method_id
+      LEFT JOIN capping_layer cl ON cl.sample_id = s.sample_id
+      WHERE s.sample_id = ?
     `,
     [sampleId],
   );
@@ -345,62 +351,45 @@ export async function fetchSampleBundle(sampleId: string): Promise<SampleBundle>
   const row = sampleRows[0];
   const sourceDoi = String(row.source_doi);
   const sample: SampleMetadata = {
-    id: String(row.id),
+    id: String(row.sample_id),
     material: String(row.formulation),
-    sampleCode: String(row.sample_code),
     sourceDoi,
     sourceTitle: String(row.source_title),
     sourceLink: `https://doi.org/${sourceDoi}`,
     firstAuthor: asNullableString(row.first_author),
     publicationYear: asNullableNumber(row.publication_year),
-    pcmThicknessNm: asNullableNumber(row.pcm_thickness_nm),
-    pcmThicknessText: asNullableString(row.pcm_thickness_text),
+    extractionMethod: String(row.extraction_method),
+    measurementMethod: asNullableString(row.measurement_method),
+    fittingModel: asNullableString(row.fitting_model),
+    hasFittingParameters: asNullableBoolean(row.has_fitting_parameters),
+    pcmThickness: asNullableString(row.pcm_thickness),
     notes: asNullableString(row.notes),
     depositionMethod: asNullableString(row.deposition_method),
     cappingMaterial: asNullableString(row.capping_material),
-    cappingThicknessNm: asNullableNumber(row.capping_thickness_nm),
-    cappingThicknessText: asNullableString(row.capping_thickness_text),
+    cappingThickness: asNullableString(row.capping_thickness),
   };
 
   const datasets = queryRows<{
     id: number;
     phase: string;
-    variant: string;
     source_file: string;
-    extraction_method: string;
-    measurement_method: string | null;
-    fitting_model: string | null;
-    has_fitting_parameters: number | null;
   }>(
     database,
     `
       SELECT
         d.id,
         p.code AS phase,
-        d.variant,
-        d.source_file,
-        em.code AS extraction_method,
-        mm.name AS measurement_method,
-        fm.name AS fitting_model,
-        d.has_fitting_parameters
-      FROM refractive_index_datasets d
-      JOIN phases p ON p.id = d.phase_id
-      JOIN extraction_methods em ON em.id = d.extraction_method_id
-      LEFT JOIN measurement_methods mm ON mm.id = d.measurement_method_id
-      LEFT JOIN fitting_models fm ON fm.id = d.fitting_model_id
+        d.source_file
+      FROM refractive_index_dataset d
+      JOIN phase p ON p.id = d.phase_id
       WHERE d.sample_id = ?
-      ORDER BY p.code, d.variant, d.source_file
+      ORDER BY p.code
     `,
     [sampleId],
   ).map<DatasetSummary>((dataset) => ({
     id: asNumber(dataset.id),
     phase: dataset.phase === "CRYSTALLINE" ? "CRYSTALLINE" : "AMORPHOUS",
-    variant: String(dataset.variant),
     sourceFile: String(dataset.source_file),
-    extractionMethod: String(dataset.extraction_method),
-    measurementMethod: asNullableString(dataset.measurement_method),
-    fittingModel: asNullableString(dataset.fitting_model),
-    hasFittingParameters: asNullableBoolean(dataset.has_fitting_parameters),
   }));
 
   const amorphousSummary = pickAmorphous(datasets);
@@ -428,15 +417,11 @@ export async function fetchSampleBundle(sampleId: string): Promise<SampleBundle>
       ? computeDelta(amorphous.curve, crystalline.curve)
       : null;
 
-  const canonicalIds = new Set(selectedDatasets.map((dataset) => dataset.id));
-  const alternates = datasets.filter((dataset) => !canonicalIds.has(dataset.id));
-
   return {
     sample,
     datasets,
     amorphous,
     crystalline,
     delta,
-    alternates,
   };
 }

@@ -28,6 +28,10 @@ date-released: "2026-12-25"
 license: Apache-2.0
 repository-code: "https://github.com/matlodge/matlodge.github.io"
 url: "https://matlodge.github.io"
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25638658
+    description: "Zenodo concept DOI (all versions)"
 keywords:
   - phase-change materials
   - PCM

@@ -1,5 +1,7 @@
 # Matlodge
 
+[![DOI](https://zenodo.org/badge/github/794177890.svg)](https://doi.org/10.5281/zenodo.25638658)
+
 Matlodge is a database and static web explorer for the optical properties of phase-change materials. Select a material and one or more samples to compare refractive index `n` and extinction coefficient `k` for amorphous and crystalline phases, plus their contrast values `Δn` and `Δk`.
 
 The site has no application backend. The data is compiled into a SQLite database and loaded in the browser with SQLite-WASM (`sql.js`).

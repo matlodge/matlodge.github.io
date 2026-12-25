@@ -1,0 +1,39 @@
+cff-version: 1.2.0
+message: "If you use Matlodge or its data, please cite it as below."
+type: software
+title: "Matlodge: a curated database of phase-change materials optical constants"
+abstract: >-
+  Matlodge is a curated database and static web explorer for the optical
+  properties of phase-change materials. It compiles published refractive index
+  (n) and extinction coefficient (k) datasets for amorphous and crystalline
+  phases, together with sample metadata such as deposition method, film
+  thickness, capping layer, measurement method, fitting model and source
+  publication. The web explorer plots n, k, and the phase contrast values Δn
+  and Δk on a shared wavelength or photon-energy axis.
+authors:
+  - family-names: de la Vega
+    given-names: Alfonso
+    email: alfonso.delavega@unican.es
+    orcid: "https://orcid.org/0000-0002-7109-4249"
+  - family-names: Ortiz
+    given-names: Dolores
+    email: ortizd@unican.es
+    orcid: "https://orcid.org/0000-0003-2064-6434"
+  - family-names: Gutiérrez
+    given-names: Yael
+    email: gvelay@unican.es
+    orcid: "https://orcid.org/0000-0002-1604-7968"
+version: "2026.12.1"
+date-released: "2026-12-25"
+license: Apache-2.0
+repository-code: "https://github.com/matlodge/matlodge.github.io"
+url: "https://matlodge.github.io"
+keywords:
+  - phase-change materials
+  - PCM
+  - refractive index
+  - extinction coefficient
+  - optical properties
+  - photonics
+  - ellipsometry
+  - database

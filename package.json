@@ -1,7 +1,7 @@
 {
   "name": "matlodge",
   "private": true,
-  "version": "0.1.0",
+  "version": "2026.12.1",
   "type": "module",
   "scripts": {
     "db:build": "python3 scripts/build_database.py",

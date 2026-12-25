@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 type: software
-title: "Matlodge: a curated database of phase-change materials optical constants"
+title: "Repository of Matlodge: a curated database of phase-change materials optical constants"
 abstract: >-
   Matlodge is a curated database and static web explorer for the optical
   properties of phase-change materials. It compiles published refractive index

@@ -1,5 +1,4 @@
 cff-version: 1.2.0
-message: "If you use Matlodge or its data, please cite it as below."
 type: software
 title: "Matlodge: a curated database of phase-change materials optical constants"
 abstract: >-
